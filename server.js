@@ -1440,3 +1440,8 @@ start();
 
   if(!wrapped) console.log('[unread] emitTo не переопределился — счётчик будет работать только внутри сессии');
 })();
+/* ---------- Будильник: не даём серверу засыпать ---------- */
+const SELF_URL = 'https://darkgram-v1.onrender.com';
+setInterval(() => {
+  fetch(SELF_URL).catch(() => {});
+}, 10 * 60 * 1000); // каждые 10 минут
