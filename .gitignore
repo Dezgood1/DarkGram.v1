@@ -1,0 +1,8 @@
+node_modules/
+uploads/
+.env
+root.config.js
+test-db.js
+patch-admin.js
+reset-password.js
+

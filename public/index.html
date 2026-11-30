@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Darkgram</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+
+<!-- Экран входа -->
+<div id="auth">
+  <div class="auth-card">
+    <div class="logo">
+      <svg width="26" height="26" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" fill="#8b5cf6"/></svg>
+      Dark<span class="accent">gram</span>
+    </div>
+    <p class="auth-sub">Мессенджер для своих</p>
+    <div class="tabs">
+      <button type="button" id="tabLogin" class="active">Вход</button>
+      <button type="button" id="tabReg">Регистрация</button>
+      <button type="button" id="tabRoot">Root</button>
+    </div>
+    <form id="loginForm" class="active">
+      <div class="field">
+        <label>@username</label>
+        <div class="input-wrap"><span class="at">@</span>
+          <input id="loginUser" class="input" placeholder="username" autocomplete="off"></div>
+      </div>
+      <div class="field">
+        <label>Пароль</label>
+        <input id="loginPass" type="password" class="input" placeholder="••••••">
+      </div>
+      <button class="btn-primary" type="submit">Войти</button>
+      <p class="err" id="loginErr"></p>
+    </form>
+    <form id="regForm">
+      <div class="field">
+        <label>Имя — как тебя будут видеть друзья</label>
+        <input id="regName" class="input" placeholder="Дима">
+      </div>
+      <div class="field">
+        <label>@username — как в Telegram</label>
+        <div class="input-wrap"><span class="at">@</span>
+          <input id="regUser" class="input" placeholder="username" autocomplete="off"></div>
+        <p class="hint">3–20 символов: латиница, цифры и подчёркивание</p>
+      </div>
+      <div class="field">
+        <label>Пароль</label>
+        <input id="regPass" type="password" class="input" placeholder="минимум 4 символа">
+      </div>
+      <button class="btn-primary" type="submit">Создать аккаунт</button>
+      <p class="err" id="regErr"></p>
+    </form>
+    <form id="rootForm">
+      <div class="field">
+        <label>Root-аккаунт</label>
+        <div class="input-wrap"><span class="at">@</span>
+          <input id="rootUser" class="input" value="rootgram" autocomplete="off"></div>
+      </div>
+      <div class="field">
+        <label>Пароль</label>
+        <input id="rootPass" type="password" class="input" placeholder="••••••">
+      </div>
+      <button class="btn-primary" type="submit" style="background:var(--danger)">Войти как Root</button>
+      <p class="hint">Служебный вход для администраторов</p>
+      <p class="err" id="rootErr"></p>
+    </form>
+  </div>
+</div>
+
+<!-- Приложение -->
+<div id="app">
+  <aside id="sidebar">
+    <div class="profile" id="profileBtn" title="Настройки профиля">
+      <div class="avatar" id="meAva">?</div>
+      <div class="p-info">
+        <span class="p-name" id="meName">…</span>
+        <span id="meBadges"></span>
+      </div>
+      <div class="p-user" id="meUser">@…</div>
+    </div>
+    <div class="side-tabs" id="sideTabs" style="display:none">
+      <button type="button" id="tabChats" class="active">Чаты</button>
+      <button type="button" id="tabUsers">Пользователи</button>
+    </div>
+    <div class="search-wrap">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+      <input id="search" placeholder="Поиск">
+    </div>
+    <div id="chatList"></div>
+    <div id="userList" style="display:none"></div>
+    <button id="addBtn">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+      Новый чат
+    </button>
+  </aside>
+
+  <main id="chatArea">
+    <div id="empty">
+      <svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="#8b5cf6" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-8.5 8.3 8.7 8.7 0 0 1-3.9-.9L3 21l2.1-5.4a8.1 8.1 0 0 1-.9-3.7A8.4 8.4 0 0 1 12.5 3a8.4 8.4 0 0 1 8.5 8.5z"/></svg>
+      <div>Выбери чат слева</div>
+      <div>или добавь друга по @username кнопкой «+»</div>
+    </div>
+
+    <div id="chatWrap">
+      <div id="chatHeader">
+        <div class="avatar" id="chAva">?</div>
+        <div class="ch-info">
+          <div class="ch-name"><span id="chName">…</span><span id="chBadges"></span></div>
+          <div class="ch-status" id="chStatus">…</div>
+        </div>
+        <button class="icon-btn" id="delBtn" title="Удалить чат">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2m3 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M10 11v6M14 11v6"/></svg>
+        </button>
+      </div>
+      <div id="messages"></div>
+      <div id="replyBar">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#a78bfa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 17l-6-6 6-6"/><path d="M3 11h11a6 6 0 0 1 6 6v3"/></svg>
+        <div id="replyText"></div>
+        <button class="icon-btn" id="replyCancel" title="Отменить ответ">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div id="typing"></div>
+      <div class="composer">
+        <button class="icon-btn" id="attachBtn" title="Отправить картинку">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.4 11.1-9.2 9.2a5.5 5.5 0 0 1-7.8-7.8l9.6-9.6a3.7 3.7 0 0 1 5.2 5.2l-9.6 9.6a1.8 1.8 0 0 1-2.6-2.6l8.8-8.8"/></svg>
+        </button>
+        <input type="file" id="fileInput" accept="image/*" hidden>
+        <input type="text" id="msgInput" placeholder="Сообщение…" autocomplete="off">
+        <button id="sendBtn">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/></svg>
+        </button>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- Модалка: новый чат -->
+<div class="modal" id="addModal">
+  <div class="modal-card">
+    <h3>Новый чат</h3>
+    <p class="sub">Введите @username друга — он должен быть зарегистрирован в Darkgram.</p>
+    <div class="input-wrap"><span class="at">@</span>
+      <input id="addInput" class="input" placeholder="username" autocomplete="off"></div>
+    <div class="modal-btns">
+      <button class="btn-ghost" id="addCancel">Отмена</button>
+      <button class="btn-add" id="addOk">Добавить</button>
+    </div>
+    <p class="err" id="addErr"></p>
+  </div>
+</div>
+
+<!-- Модалка: профиль -->
+<div class="modal" id="profileModal">
+  <div class="modal-card">
+    <h3>Мой профиль</h3>
+    <button class="modal-close" id="profileClose">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+    </button>
+    <div class="avatar-edit" id="avatarEdit"></div>
+    <p class="hint" style="text-align:center;margin-bottom:14px">Нажмите на фото, чтобы изменить</p>
+    <div class="field"><label>Имя</label><input id="profName" class="input"></div>
+    <div class="field"><label>О себе (необязательно)</label><input id="profBio" class="input" maxlength="200"></div>
+    <div class="field">
+      <label>@username</label>
+      <input id="profUser" class="input" disabled>
+      <p class="hint">@username изменить нельзя — по нему вас находят друзья</p>
+    </div>
+    <div class="modal-btns">
+      <button class="btn-ghost" id="logoutBtn">Выйти</button>
+      <button class="btn-add" id="profileSave">Сохранить</button>
+    </div>
+    <p class="err" id="profErr"></p>
+  </div>
+</div>
+
+<input type="file" id="avatarInput" accept="image/*" hidden>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+  if (typeof io === 'undefined') {
+    document.addEventListener('DOMContentLoaded', function () {
+      var d = document.createElement('div');
+      d.style.cssText = 'position:fixed;top:0;left:0;right:0;background:#f87171;color:#fff;padding:10px;z-index:9999;font:14px monospace';
+      d.textContent = 'socket.io не загрузился. Открывай сайт через http://localhost:3000 при запущенном сервере, а не как файл с диска.';
+      document.body.appendChild(d);
+    });
+  }
+</script>
+<script src="/app.js"></script>
+</body>
+</html>

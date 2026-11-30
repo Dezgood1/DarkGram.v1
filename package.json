@@ -1,0 +1,16 @@
+{
+  "name": "darkgram",
+  "version": "1.0.0",
+  "description": "Simple chat with Socket.IO",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "dotenv": "^18.0.10",
+    "express": "^4.18.2",
+    "mongodb": "^7.9.1",
+    "multer": "^2.5.0",
+    "socket.io": "^4.7.5"
+  }
+}
