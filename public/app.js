@@ -1584,3 +1584,45 @@ const GP = 'group:';
     dgAlert('Переслано в «'+(c?c.name:target)+'»');
   }
 })();
+
+/* ---------- Мобильная адаптация ---------- */
+(function(){
+  const mq = window.matchMedia('(max-width: 768px)');
+  const isMobile = () => mq.matches;
+  const app = document.getElementById('app');
+
+  // Кнопка «Назад» в шапке чата (вставляем один раз)
+  const header = document.getElementById('chatHeader');
+  if (header && !header.querySelector('.mobile-back')) {
+    const b = document.createElement('button');
+    b.className = 'icon-btn mobile-back';
+    b.setAttribute('aria-label', 'Назад к списку чатов');
+    b.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>';
+    b.addEventListener('click', () => { if (app) app.classList.remove('mobile-chat-open'); });
+    header.insertBefore(b, header.firstChild);
+  }
+
+  // Тап по чату в списке — открываем чат на весь экран
+  document.addEventListener('click', (e) => {
+    if (!isMobile() || !app) return;
+    if (e.target.closest('.chat-item, .user-item')) app.classList.add('mobile-chat-open');
+  }, true);
+
+  // Тап по сообщению — показать кнопки (ответить, реакции и т.д.)
+  document.addEventListener('click', (e) => {
+    if (!isMobile()) return;
+    const bubble = e.target.closest('.bubble');
+    document.querySelectorAll('.row.show-actions').forEach(r => {
+      if (!bubble || !r.contains(bubble)) r.classList.remove('show-actions');
+    });
+    if (bubble) {
+      const row = bubble.closest('.row');
+      if (row) row.classList.add('show-actions');
+    }
+  });
+
+  // Если экран стал широким (повернули телефон / открыли на ПК) — сбрасываем режим
+  const onChange = () => { if (!mq.matches && app) app.classList.remove('mobile-chat-open'); };
+  if (mq.addEventListener) mq.addEventListener('change', onChange);
+  else if (mq.addListener) mq.addListener(onChange);
+})();
