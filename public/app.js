@@ -602,18 +602,39 @@ function paintAvatarEdit(){
 $('#profileClose').onclick=()=>$('#profileModal').classList.remove('active');
 $('#profileSave').onclick=()=>{
   socket.emit('profile update',{name:$('#profName').value,bio:$('#profBio').value},(res)=>{
-    if(res&&res.ok){ $('#profileModal').classList.remove('active'); }
-    else $('#profErr').textContent=(res&&res.error)||'Ошибка'; });};
+    if(res&&res.ok){ $('#profileModal').classList.remove('active'); return; }
+    const err=(res&&res.error)||'Ошибка';
+    $('#profErr').textContent=err;
+    if(/Сначала войдите/i.test(err)){
+      token=null; localStorage.removeItem(TOKEN_KEY);
+      $('#profileModal').classList.remove('active');
+      resetToAuth();
+      dgAlert('Сессия истекла — войдите заново','Сессия истекла');
+    } });};
 $('#avatarEdit').onclick=()=>$('#avatarInput').click();
 $('#avatarInput').addEventListener('change',async()=>{
   const f=$('#avatarInput').files[0]; $('#avatarInput').value='';
   if(!f)return;
   const fd=new FormData(); fd.append('avatar',f); fd.append('token',token);
   try{ const r=await fetch('/avatar',{method:'POST',body:fd}); const j=await r.json();
-    if(j.ok){ me.avatar=j.avatar; setAvatar($('#meAva'),me); paintAvatarEdit(); }
-    else dgAlert(j.error||'Не удалось загрузить аватарку');
+    if(j.ok){ me.avatar=j.avatar; setAvatar($('#meAva'),me); paintAvatarEdit(); return; }
+    const err=j.error||'Не удалось загрузить аватарку';
+    if(/Сначала войдите/i.test(err)||r.status===401){
+      token=null; localStorage.removeItem(TOKEN_KEY);
+      $('#profileModal').classList.remove('active');
+      resetToAuth();
+      dgAlert('Сессия истекла — войдите заново','Сессия истекла');
+    } else dgAlert(err);
   }catch(e){ dgAlert('Не удалось загрузить аватарку'); }
 });
+$('#headerLogout').onclick=async(e)=>{
+  e.stopPropagation();
+  if(!(await dgConfirm('Выйти из аккаунта?',{title:'Выход',icon:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/>',okText:'Выйти'})))return;
+  socket.emit('logout',()=>{
+    token=null; localStorage.removeItem(TOKEN_KEY);
+    resetToAuth();
+  });
+};
 $('#logoutBtn').onclick=async()=>{
   if(!(await dgConfirm('Выйти из аккаунта?',{title:'Выход',icon:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/>',okText:'Выйти'})))return;
   socket.emit('logout',()=>{
