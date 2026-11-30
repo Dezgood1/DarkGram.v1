@@ -31,6 +31,25 @@ const upload = multer({
   },
 });
 
+// Отдельная папка для аватарок
+const avatarsDir = path.join(__dirname, 'public', 'uploads', 'avatars');
+if (!fs.existsSync(avatarsDir)) fs.mkdirSync(avatarsDir, { recursive: true });
+
+const avaUpload = multer({
+  storage: multer.diskStorage({
+    destination: avatarsDir,
+    filename: (req, file, cb) => {
+      const ext = (path.extname(file.originalname) || '.png').toLowerCase();
+      cb(null, Date.now() + '-' + crypto.randomBytes(6).toString('hex') + ext);
+    },
+  }),
+  limits: { fileSize: 5 * 1024 * 1024 }, // аватаркам хватит 5 МБ
+  fileFilter: (req, file, cb) => {
+    if (file.mimetype && file.mimetype.startsWith('image/')) cb(null, true);
+    else cb(new Error('Можно загружать только картинки'));
+  },
+});
+
 app.use(express.static(path.join(__dirname, 'public')));
 
 // Найти пользователя по токену сессии
@@ -53,7 +72,7 @@ app.post('/upload', upload.single('image'), async (req, res) => {
 });
 
 // Загрузка аватарки профиля
-app.post('/avatar', upload.single('avatar'), async (req, res) => {
+app.post('/avatar', avaUpload.single('avatar'), async (req, res) => {
   try {
     if (!req.file) return res.status(400).json({ error: 'Файл не получен' });
     const user = await userByToken(req.body.token);
@@ -61,7 +80,7 @@ app.post('/avatar', upload.single('avatar'), async (req, res) => {
     if (user.avatar) {
       try { fs.unlinkSync(path.join(__dirname, 'public', user.avatar)); } catch (e) {}
     }
-    const avatar = '/uploads/' + req.file.filename;
+    const avatar = '/uploads/avatars/' + req.file.filename;
     await db.collection('users').updateOne({ _id: user._id }, { $set: { avatar } });
     broadcastProfile(await db.collection('users').findOne({ _id: user._id }));
     res.json({ ok: true, avatar });
