@@ -12,7 +12,7 @@
 <link rel="icon" type="image/svg+xml" href="/icon.svg">
 <link rel="apple-touch-icon" href="/icon.svg">
 <title>Darkgram</title>
-<link rel="stylesheet" href="/style.css?v=21">
+<link rel="stylesheet" href="/style.css?v=22">
 <link rel="stylesheet" href="/glass.css?v=4">
 </head>
 <body>
@@ -241,9 +241,26 @@
         <div class="field"><label>Имя</label><input id="profName" class="input"></div>
         <div class="field"><label>О себе (необязательно)</label><input id="profBio" class="input" maxlength="200"></div>
         <div class="field">
+          <label>Баннер профиля</label>
+          <div class="banner-edit" id="bannerEdit">
+            <div class="banner-prev" id="bannerPrev"></div>
+            <button class="banner-btn" id="bannerPickBtn">Загрузить баннер (GIF/PNG)</button>
+          </div>
+          <p class="hint">Анимированный GIF тоже подойдёт — баннер видят все в вашем профиле</p>
+        </div>
+        <div class="field">
           <label>Рамка аватарки</label>
           <div class="frame-picker" id="framePicker"></div>
           <p class="hint">Выберите рамку — она будет видна всем в чатах и в списке</p>
+        </div>
+        <div class="field">
+          <label>Оформление ника</label>
+          <div class="my-ns" id="myNs">
+            <div class="my-ns-prev" id="myNsPrev">…</div>
+            <div class="my-ns-colors" id="myNsColors"></div>
+            <label class="my-ns-crown"><input type="checkbox" id="myNsCrown"><span>Корона (ADMIN)</span></label>
+          </div>
+          <p class="hint">Выберите цвет ника — он будет виден всем. Корона показывает метку ADMIN.</p>
         </div>
         <div class="field">
           <label>@username</label>
@@ -350,6 +367,7 @@
 </div>
 
 <input type="file" id="avatarInput" accept="image/*" hidden>
+<input type="file" id="bannerInput" accept="image/*" hidden>
 
 <script src="/socket.io/socket.io.js"></script>
 <script>
@@ -362,7 +380,7 @@
     });
   }
 </script>
-<script src="/app.js?v=27"></script>
+<script src="/app.js?v=29"></script>
 <script src="/features/emoji.js?v=3"></script>
 <script src="/features/pwa.js?v=1"></script>
 <script src="/features/voice.js?v=7"></script>

@@ -50,6 +50,25 @@ const avaUpload = multer({
   },
 });
 
+// Отдельная папка для баннеров профиля (в т.ч. анимированные GIF)
+const bannersDir = path.join(__dirname, 'public', 'uploads', 'banners');
+if (!fs.existsSync(bannersDir)) fs.mkdirSync(bannersDir, { recursive: true });
+
+const bannerUpload = multer({
+  storage: multer.diskStorage({
+    destination: bannersDir,
+    filename: (req, file, cb) => {
+      const ext = (path.extname(file.originalname) || '.gif').toLowerCase();
+      cb(null, Date.now() + '-' + crypto.randomBytes(6).toString('hex') + ext);
+    },
+  }),
+  limits: { fileSize: 8 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    if (file.mimetype && file.mimetype.startsWith('image/')) cb(null, true);
+    else cb(new Error('Можно загружать только картинки'));
+  },
+});
+
 // ---------- Аудио отдаём с правильным Content-Type ----------
 // Express по умолчанию отдаёт .webm как video/webm, из-за чего некоторые
 // браузеры отказываются проигрывать голосовые. Роут ДО express.static,
@@ -110,6 +129,24 @@ app.post('/avatar', avaUpload.single('avatar'), async (req, res) => {
     await db.collection('users').updateOne({ _id: user._id }, { $set: { avatar } });
     broadcastProfile(await db.collection('users').findOne({ _id: user._id }));
     res.json({ ok: true, avatar });
+  } catch (e) {
+    res.status(400).json({ error: e.message || 'Ошибка загрузки' });
+  }
+});
+
+// Загрузка баннера профиля (анимированный GIF тоже подойдёт)
+app.post('/banner', bannerUpload.single('banner'), async (req, res) => {
+  try {
+    if (!req.file) return res.status(400).json({ error: 'Файл не получен' });
+    const user = await userByToken(req.body.token);
+    if (!user || user.banned) return res.status(401).json({ error: 'Сначала войдите в мессенджер' });
+    if (user.banner && user.banner.indexOf('/uploads/banners/') === 0) {
+      try { fs.unlinkSync(path.join(__dirname, 'public', user.banner)); } catch (e) {}
+    }
+    const banner = '/uploads/banners/' + req.file.filename;
+    await db.collection('users').updateOne({ _id: user._id }, { $set: { banner } });
+    broadcastProfile(await db.collection('users').findOne({ _id: user._id }));
+    res.json({ ok: true, banner });
   } catch (e) {
     res.status(400).json({ error: e.message || 'Ошибка загрузки' });
   }
@@ -186,6 +223,7 @@ function publicUser(u) {
     bio: u.bio || '',
     avatar: u.avatar || null,
     frame: u.frame || '',
+    banner: u.banner || '',
     lastSeen: u.lastSeen || null,
     verified: !!u.verified,
     role: u.role === 'root' ? 'root' : null,
@@ -311,6 +349,7 @@ async function adminUserList() {
     lastSeen: u.lastSeen || null,
     nickColor: u.nickColor || '',
     crown: !!u.crown,
+    banner: u.banner || '',
   }));
 }
 
@@ -542,6 +581,7 @@ io.on('connection', (socket) => {
           name: u.name,
           avatar: u.avatar || null,
           frame: u.frame || '',
+          banner: u.banner || '',
           bio: u.bio || '',
           online: isOnline(u.username),
           lastSeen: u.lastSeen || null,
@@ -867,7 +907,31 @@ io.on('connection', (socket) => {
   });
 
   // ---------- Профиль ----------
-  socket.on('profile update', async ({ name, bio, frame }, cb) => {
+  /* Профиль другого пользователя — для карточки по клику на ник/аву */
+  socket.on('user profile', async (rawName, cb) => {
+    try {
+      const meU = await userByToken(socket.data.token);
+      if (!meU) return cb && cb({ ok: false, error: 'Сначала войдите' });
+      const username = normalizeUsername(rawName);
+      const u = await db.collection('users').findOne({ username });
+      if (!u) return cb && cb({ ok: false, error: 'Пользователь не найден' });
+      const isFriend = (meU.friends || []).includes(username);
+      const friendCount = (u.friends || []).length;
+      cb && cb({
+        ok: true,
+        user: Object.assign(publicUser(u), {
+          online: isOnline(username),
+          isFriend,
+          isSelf: username === meU.username,
+          friends: friendCount,
+        }),
+      });
+    } catch (e) {
+      cb && cb({ ok: false, error: 'Ошибка загрузки профиля' });
+    }
+  });
+
+  socket.on('profile update', async ({ name, bio, frame, nickColor, crown }, cb) => {
     try {
       const me = await userByToken(socket.data.token);
       if (!me) return cb && cb({ ok: false, error: 'Сначала войдите' });
@@ -886,6 +950,13 @@ io.on('connection', (socket) => {
         if (!ALLOWED_FRAMES.includes(f)) return cb && cb({ ok: false, error: 'Неизвестная рамка' });
         patch.frame = f;
       }
+      /* Свой ник-стиль: цвет из палитры + корона (как у @weinky) */
+      if (nickColor !== undefined) {
+        const c = String(nickColor || '').trim().toLowerCase();
+        if (!NICK_COLORS.includes(c)) return cb && cb({ ok: false, error: 'Недопустимый цвет' });
+        patch.nickColor = c;
+      }
+      if (crown !== undefined) patch.crown = !!crown;
       await db.collection('users').updateOne({ _id: me._id }, { $set: patch });
       const fresh = await db.collection('users').findOne({ _id: me._id });
       broadcastProfile(fresh);

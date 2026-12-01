@@ -38,6 +38,75 @@ let canRevokeRoot = false;
   .search-h{font-size:11px;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:.06em;padding:10px 12px 4px}
   .ci-last.typing-inlist{color:var(--accent);font-weight:600}
   .search-snip mark{background:rgba(139,92,246,.4);color:#fff;border-radius:3px;padding:0 1px}
+  /* Карточка профиля по клику на ник/аву */
+  .up-card{width:340px;max-width:92vw;background:var(--panel);border:1px solid var(--border);
+    border-radius:18px;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.6);animation:dgPop .18s ease;
+    position:relative;display:flex;flex-direction:column;max-height:88vh}
+  .up-banner{height:120px;width:100%;background:linear-gradient(135deg,#5b21b6,#a2389a);
+    background-size:cover;background-position:center;position:relative;flex-shrink:0}
+  .up-banner img{width:100%;height:100%;object-fit:cover;display:block}
+  .up-close{position:absolute;top:10px;right:10px;width:28px;height:28px;border-radius:50%;
+    display:flex;align-items:center;justify-content:center;color:#fff;background:rgba(0,0,0,.35);z-index:3}
+  .up-close:hover{background:rgba(0,0,0,.55)}
+  .up-body{padding:0 18px 18px;margin-top:-38px;position:relative;z-index:2;overflow-y:auto}
+  .up-ava{width:78px;height:78px;border-radius:50%;border:3px solid var(--panel);
+    box-shadow:0 6px 18px rgba(0,0,0,.45);position:relative;font-size:28px}
+  .up-ava-on{position:absolute;right:2px;bottom:2px;width:15px;height:15px;border-radius:50%;
+    background:#22c55e;border:3px solid var(--panel)}
+  .up-name{font-size:18px;font-weight:800;margin-top:10px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .up-login{font-size:12.5px;color:var(--muted);margin-top:2px}
+  .up-bio{font-size:13px;color:var(--text);line-height:1.5;margin-top:10px;white-space:pre-wrap;
+    word-break:break-word}
+  .up-meta{font-size:11.5px;color:var(--muted);margin-top:8px;display:flex;gap:12px;flex-wrap:wrap}
+  .up-actions{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+  .up-btn{flex:1;min-width:110px;padding:10px;border-radius:10px;font-size:13.5px;font-weight:600;
+    display:flex;align-items:center;justify-content:center;gap:7px;background:var(--panel2);color:var(--text)}
+  .up-btn:hover{background:var(--border)}
+  .up-btn.primary{background:var(--accent);color:#fff}
+  .up-btn.primary:hover{background:var(--accent-2)}
+  .up-btn.danger{color:var(--danger)}
+  .up-btn.danger:hover{background:rgba(239,68,68,.12)}
+  .up-frames{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+  .up-fr{width:44px;height:44px;border-radius:50%;border:2px solid var(--border);overflow:hidden;
+    display:flex;align-items:center;justify-content:center;font-size:16px;color:var(--muted);background:var(--panel2)}
+  .up-fr.sel{border-color:var(--accent);box-shadow:0 0 0 2px rgba(139,92,246,.35)}
+  .up-fr img{width:100%;height:100%;object-fit:cover}
+  .up-section{margin-top:14px;padding-top:12px;border-top:1px solid var(--border)}
+  .up-label{font-size:11.5px;font-weight:700;color:var(--muted);text-transform:uppercase;
+    letter-spacing:.05em;margin-bottom:8px}
+  .up-banner-btn{display:flex;align-items:center;justify-content:center;gap:7px;width:100%;
+    padding:10px;border-radius:10px;font-size:13px;color:var(--muted);background:var(--panel2);
+    border:1px dashed var(--border)}
+  .up-banner-btn:hover{color:var(--text);border-color:var(--accent)}
+  .up-empty{font-size:12.5px;color:var(--muted);padding:10px 4px;text-align:center}
+  .clickable-name{cursor:pointer}
+  .clickable-name:hover{text-decoration:underline;text-underline-offset:2px}
+  /* Свой ник-стиль в панели профиля */
+  .my-ns{display:flex;flex-direction:column;gap:10px;margin-top:6px}
+  .my-ns-prev{padding:12px;border-radius:12px;background:var(--panel2);text-align:center;
+    font-size:16px;font-weight:700;border:1px solid var(--border)}
+  .my-ns-colors{display:flex;flex-wrap:wrap;gap:8px}
+  .my-ns-sw{width:26px;height:26px;border-radius:50%;border:2px solid transparent;
+    position:relative;flex-shrink:0}
+  .my-ns-sw.none{background:var(--panel2);border-color:var(--border)}
+  .my-ns-sw.none::after{content:"∅";position:absolute;inset:0;display:flex;align-items:center;
+    justify-content:center;font-size:13px;color:var(--muted)}
+  .my-ns-sw.sel{border-color:#fff;box-shadow:0 0 0 2px var(--accent)}
+  .my-ns-crown{display:flex;align-items:center;gap:9px;padding:9px 10px;border-radius:10px;
+    background:var(--panel2);cursor:pointer;font-size:13px}
+  .my-ns-crown input{accent-color:var(--accent);width:16px;height:16px}
+  /* Баннер в панели профиля */
+  .banner-edit{display:flex;flex-direction:column;gap:8px}
+  .banner-prev{height:84px;border-radius:12px;overflow:hidden;background:var(--panel2);
+    border:1px solid var(--border);display:flex;align-items:center;justify-content:center;
+    color:var(--muted);font-size:12px}
+  .banner-prev img{width:100%;height:100%;object-fit:cover;display:block}
+  .banner-btn{padding:9px 10px;border-radius:10px;font-size:12.5px;font-weight:600;
+    background:var(--panel2);color:var(--text);border:1px dashed var(--border)}
+  .banner-btn:hover{border-color:var(--accent);color:var(--accent-2)}
+  /* Аватарка собеседника в сообщении */
+  .msg-ava{width:30px;height:30px;margin-right:8px;flex-shrink:0;align-self:flex-end}
+  .msg-ava .avatar{width:30px;height:30px;font-size:12px}
   `;
   document.head.appendChild(Object.assign(document.createElement('style'),{textContent:css}));
 })();
@@ -168,6 +237,85 @@ function setAvatar(el,u){
   } else el.textContent=initial((u&&(u.name||u.username))||'?');
 }
 function findChat(u){ return chats.find(c=>c.username===u); }
+
+/* ---------- Карточка профиля (клик по нику/аве) ---------- */
+function openUserProfile(username){
+  if(!username || username===BROADCAST || String(username).startsWith('group:')) return;
+  if(me && username===me.username){ openMyProfile(); return; }
+  socket.emit('user profile', username, (res)=>{
+    if(!res||!res.ok){ dgAlert((res&&res.error)||'Не удалось открыть профиль'); return; }
+    renderUserProfile(res.user);
+  });
+}
+function renderUserProfile(u){
+  const old=document.querySelector('.up-overlay'); if(old) old.remove();
+  const o=document.createElement('div'); o.className='dg-overlay up-overlay';
+  const c=document.createElement('div'); c.className='up-card';
+
+  /* Баннер: картинка/гиф или градиент */
+  const ban=document.createElement('div'); ban.className='up-banner';
+  if(u.banner){ const im=document.createElement('img'); im.src=u.banner; im.alt=''; ban.appendChild(im); }
+  const xb=document.createElement('button'); xb.className='up-close';
+  xb.innerHTML='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>';
+  ban.appendChild(xb); c.appendChild(ban);
+
+  const body=document.createElement('div'); body.className='up-body';
+  const ava=document.createElement('div'); ava.className='avatar up-ava';
+  ava.style.background=avaColor(u.username); ava.style.color='#fff';
+  setAvatar(ava,u);
+  /* Показываем баннер и рамку аватарки как в списке чатов */
+  if(u.frame){
+    ava.classList.add('has-frame');
+    ava.style.setProperty('--frame-src','url("'+u.frame+'")');
+  }
+  if(u.online){ const dot=document.createElement('span'); dot.className='up-ava-on'; ava.appendChild(dot); }
+  body.appendChild(ava);
+
+  const nm=document.createElement('div'); nm.className='up-name';
+  nm.innerHTML=nameHtml(u,u.name)+' '+badgesFor(u);
+  body.appendChild(nm);
+  const lg=document.createElement('div'); lg.className='up-login'; lg.textContent='@'+u.username;
+  body.appendChild(lg);
+  if(u.bio){ const bio=document.createElement('div'); bio.className='up-bio'; bio.textContent=u.bio; body.appendChild(bio); }
+  const meta=document.createElement('div'); meta.className='up-meta';
+  meta.textContent=(u.online?'в сети':(u.lastSeen?'был(а) недавно':'не в сети'))+
+    (u.friends!=null?' · '+u.friends+' '+plural(u.friends,['друг','друга','друзей']):'');
+  body.appendChild(meta);
+
+  /* Действия: написать / добавить в друзья */
+  const acts=document.createElement('div'); acts.className='up-actions';
+  if(u.isFriend){
+    const b=document.createElement('button'); b.className='up-btn primary';
+    b.innerHTML='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-8.5 8.3 8.7 8.7 0 0 1-3.9-.9L3 21l2.1-5.4a8.1 8.1 0 0 1-.9-3.7A8.4 8.4 0 0 1 12.5 3a8.4 8.4 0 0 1 8.5 8.5z"/></svg>Написать';
+    b.onclick=()=>{ o.remove(); openChat(u.username); };
+    acts.appendChild(b);
+  } else {
+    const b=document.createElement('button'); b.className='up-btn primary';
+    b.innerHTML='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg>В друзья';
+    b.onclick=()=>{
+      socket.emit('add friend',u.username,(r)=>{
+        if(r&&r.ok){ o.remove(); dgAlert('@'+u.username+' добавлен(а) в друзья','Готово'); loadChats(); }
+        else dgAlert((r&&r.error)||'Не удалось добавить');
+      });
+    };
+    acts.appendChild(b);
+  }
+  body.appendChild(acts);
+  c.appendChild(body);
+
+  let done=false;
+  function finish(){ if(done)return; done=true; o.remove(); }
+  xb.onclick=finish;
+  o.addEventListener('mousedown',(e)=>{ if(e.target===o)finish(); });
+  document.addEventListener('keydown',function esc(e){ if(e.key==='Escape'){ finish(); document.removeEventListener('keydown',esc); } });
+  o.appendChild(c); document.body.appendChild(o);
+}
+
+/* Открыть свой профиль на редактирование (из клика по себе) */
+function openMyProfile(){
+  if(typeof $('#profileBtn').onclick==='function') $('#profileBtn').onclick();
+  else $('#profileModal').classList.add('active');
+}
 function verifiedSvg(size){ return '<svg class="verified" width="'+(size||14)+'" height="'+(size||14)+'" viewBox="0 0 24 24" fill="#38bdf8"><path d="M12 2 9.6 4.4 6.3 4l-.9 3.2L2.6 9l1.4 3-1.4 3 2.8 1.8.9 3.2 3.3-.4L12 22l2.4-2.4 3.3.4.9-3.2 2.8-1.8-1.4-3 1.4-3-2.8-1.8-.9-3.2-3.3.4z"/><path d="m9 12 2 2 4-4" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>'; }
 function rootBadge(){ return '<span class="root-badge">ROOT</span>'; }
 function badgesFor(u){ let h=''; if(u.verified) h+=verifiedSvg(14); if(u.role==='root') h+=rootBadge(); return h; }
@@ -628,122 +776,6 @@ function openChat(username,scrollId){
   } else {
     socket.emit('open chat',username,(res)=>{ if(res&&res.ok){store[username]=res.messages;renderMessages(scrollId);} });
   }
-}
-function renderHeader(){
-  const c=findChat(active); if(!c)return;
-  setAvatar($('#chAva'),c);
-  $('#chName').innerHTML=nameHtml(c,c.name);
-  $('#chBadges').innerHTML=badgesFor(c);
-  const st=$('#chStatus');
-  if(c.broadcast){
-    st.textContent='Официальный канал Darkgram';
-    st.className='ch-status'; st.style.cursor=''; st.onclick=null;
-  }
-  else { st.textContent=c.online?'в сети':(c.lastSeen?'был(а) недавно':'не в сети'); st.className='ch-status'; st.style.cursor=''; st.onclick=null; }
-  $('#delBtn').style.display=c.broadcast?'none':'block';
-  alignHeaders();
-}
-function updateComposer(){
-  const c=findChat(active);
-  const readOnly=c&&c.broadcast&&!isRoot();
-  $('#msgInput').disabled=!!readOnly;
-  $('#sendBtn').disabled=!!readOnly;
-  $('#attachBtn').style.display=(c&&c.broadcast&&!isRoot())?'none':'flex';
-  $('#msgInput').placeholder=readOnly?'Этот чат только для чтения':
-    (c&&c.broadcast?'Объявление для всех пользователей…':'Сообщение…');
-}
-
-/* ---------- Отрисовка сообщений ---------- */
-function renderMessages(scrollToId){
-  const box=$('#messages'); box.innerHTML='';
-  padMessages();
-  const msgs=store[active]||[];
-  for(const m of msgs){
-    const mine=m.from===me.username;
-    const row=document.createElement('div'); row.className='row '+(mine?'mine':'other'); row.dataset.id=m._id;
-    const col=document.createElement('div'); col.className='col';
-    const bub=document.createElement('div'); bub.className='bubble';
-    if(m.reply){
-      const rq=document.createElement('div'); rq.className='reply-quote';
-      const who=m.reply.from===me.username?'Вы':(findChat(m.reply.from)||{}).name||m.reply.from;
-      const snip=m.reply.img&&!m.reply.text?'🖼 Картинка':(m.reply.text||'');
-      rq.innerHTML='↩ '+esc(who)+': '+esc(snip);
-      rq.onclick=()=>jumpTo(m.reply.id);
-      bub.appendChild(rq);
-    }
-    if(m.img){ const img=document.createElement('img'); img.src=m.img; img.onclick=()=>window.open(m.img,'_blank'); bub.appendChild(img); }
-    if(m.text){ const span=document.createElement('span'); span.innerHTML=esc(m.text); decorateMentions(span);
-      if(m.img)bub.appendChild(document.createElement('br')); bub.appendChild(span); }
-    if(m.file&&!m.img){ bub.appendChild(buildFileRow(m)); }
-    col.appendChild(bub);
-    const meta=document.createElement('div'); meta.className='meta';
-    const t=document.createElement('span'); t.textContent=fmtTime(m.at); meta.appendChild(t);
-    if(mine){
-      const tick=document.createElementNS('http://www.w3.org/2000/svg','svg');
-      tick.setAttribute('width','14'); tick.setAttribute('height','10'); tick.setAttribute('viewBox','0 0 16 12');
-      tick.setAttribute('fill','none'); tick.setAttribute('stroke','currentColor'); tick.setAttribute('stroke-width','2');
-      tick.setAttribute('stroke-linecap','round'); tick.setAttribute('stroke-linejoin','round');
-      const p1=document.createElementNS('http://www.w3.org/2000/svg','path'); p1.setAttribute('d','M1 6l4 4L13 2'); tick.appendChild(p1);
-      if(m.read){ const p2=document.createElementNS('http://www.w3.org/2000/svg','path'); p2.setAttribute('d','M6 6l4 4L18 2'); p2.setAttribute('transform','translate(-2 0)'); tick.appendChild(p2); }
-      meta.appendChild(tick);
-    }
-    if(m.edited){ const em=document.createElement('span'); em.className='edited-mark'; em.textContent='изменено'; meta.appendChild(em); }
-    col.appendChild(meta);
-    const acts=document.createElement('div'); acts.className='msg-actions';
-    const isBc=active===BROADCAST;
-    if(!isBc){
-      acts.appendChild(actionBtn('Ответить','<path d="M9 17l-6-6 6-6"/><path d="M3 11h11a6 6 0 0 1 6 6v3"/>',()=>{
-        replyTo=m; updateReplyBar(); $('#msgInput').focus();
-      }));
-    }
-    if(mine&&(m.text||m.img)){
-      acts.appendChild(actionBtn('Изменить','<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',async()=>{
-        const cur=(store[active]||[]).find(x=>x._id===m._id);
-        const t=await dgPrompt('Изменить сообщение:',{title:'Редактирование',icon:'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',value:cur?cur.text:'',okText:'Сохранить',validate:v=>v.trim()?'':null});
-        if(t!==null&&t.trim())socket.emit('edit message',{id:m._id,text:t.trim()},(r)=>{ if(r&&!r.ok)dgAlert(r.error); });
-      }));
-    }
-    if(!mine){
-      acts.appendChild(actionBtn('Пожаловаться','<path d="M4 21v-7a4 4 0 0 1 4-4h9"/><path d="M17 3l4 4-4 4"/>',async()=>{
-        if(!(await dgConfirm('Отправить жалобу администратору на это сообщение?',{title:'Пожаловаться',okText:'Отправить'}))) return;
-        const reason=await dgPrompt('Причина (необязательно):',{title:'Пожаловаться',placeholder:'спам, оскорбления…',okText:'Отправить'});
-        if(reason===null) return;
-        socket.emit('report message',{id:m._id,reason:reason.trim()},(r)=>{
-          if(r&&r.ok) dgAlert('Жалоба отправлена','Спасибо');
-          else dgAlert((r&&r.error)||'Не удалось отправить жалобу');
-        });
-      }));
-    }
-    if((mine||isRoot())&&(m.text||m.img)){
-      acts.appendChild(actionBtn('Удалить','<path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2m3 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M10 11v6M14 11v6"/>',async()=>{
-        if(await dgConfirm('Удалить сообщение у всех?',{title:'Удаление сообщения',danger:true,okText:'Удалить'}))socket.emit('delete message',{id:m._id},(r)=>{ if(r&&!r.ok)dgAlert(r.error); });
-      }));
-    }
-    acts.appendChild(actionBtn('Реакция','<path d="M21 11.5a8.4 8.4 0 0 1-8.5 8.3 8.7 8.7 0 0 1-3.9-.9L3 21l2.1-5.4a8.1 8.1 0 0 1-.9-3.7A8.4 8.4 0 0 1 12.5 3a8.4 8.4 0 0 1 8.5 8.5z"/><path d="M8.5 13a3.5 3.5 0 0 0 7 0"/><path d="M9 9h.01M15 9h.01"/>',(e,btn)=>{
-      showReactPicker(m, (e&&e.currentTarget)||btn);
-    }));
-    col.appendChild(acts);
-    if(Array.isArray(m.reactions)&&m.reactions.length){
-      const chips=document.createElement('div');chips.className='chips';
-      for(const r of m.reactions){
-        const n=(r.users||[]).length; if(!n)continue;
-        const mineHas=(r.users||[]).indexOf(me.username)>=0;
-        const ch=document.createElement('button');ch.className='chip'+(mineHas?' mine':'');
-        ch.textContent=r.emoji+' '+n;
-        ch.title=(r.users||[]).join(', ');
-        ch.onclick=(e)=>{ e.stopPropagation(); socket.emit('react message',{id:m._id,emoji:r.emoji},()=>{}); };
-        chips.appendChild(ch);
-      }
-      col.appendChild(chips);
-    }
-    row.appendChild(col); box.appendChild(row);
-  }
-  if(scrollToId){
-    const el=box.querySelector('.row[data-id="'+scrollToId+'"]');
-    if(el){ el.scrollIntoView({behavior:'smooth',block:'center'});
-      el.classList.add('flash'); setTimeout(()=>el.classList.remove('flash'),1200); return; }
-  }
-  box.scrollTop=box.scrollHeight;
 }
 function actionBtn(title,paths,onClick){
   const b=document.createElement('button'); b.className='act-btn'; b.title=title;
@@ -1239,6 +1271,10 @@ $('#profileBtn').onclick=()=>{
   paintAvatarEdit();
   refreshSecurityPanel();
   try{ paintSettingsHeader(); }catch(e){}
+  /* Баннер и ник-стиль: подтягиваем текущие значения в панель */
+  try{ paintBannerEdit(); }catch(e){}
+  myNsColor=me.nickColor||''; myNsCrown=!!me.crown;
+  try{ paintMyNickStyle(); }catch(e){}
   openSettingsPanel();
   $('#profileModal').classList.add('active');
 };
@@ -1367,7 +1403,8 @@ if(srb) srb.onclick=async()=>{
   });
 };
 function paintAvatarEdit(){
-  const ae=$('#avatarEdit'); ae.innerHTML='';
+  const ae=$('#avatarEdit'); if(!ae) return;
+  ae.innerHTML='';
   if(me.avatar){ const img=document.createElement('img'); img.src=me.avatar; ae.appendChild(img); }
   else ae.textContent=initial(me.name);
   const cam=document.createElement('div'); cam.className='cam'; cam.innerHTML=camSvg();
@@ -1376,6 +1413,69 @@ function paintAvatarEdit(){
   ae.classList.toggle('has-frame',!!me.frame);
   if(me.frame) ae.style.setProperty('--frame-src','url("'+me.frame+'")');
 }
+/* Баннер профиля в панели: превью + выбор файла */
+function paintBannerEdit(){
+  const prev=$('#bannerPrev'); if(!prev) return;
+  prev.innerHTML='';
+  if(me.banner){
+    const im=document.createElement('img'); im.src=me.banner; im.alt=''; prev.appendChild(im);
+  } else prev.textContent='Баннер не установлен';
+}
+/* Свой ник-стиль: палитра + корона */
+const MY_NICK_COLORS=NICK_PALETTE;
+let myNsColor='', myNsCrown=false;
+function paintMyNickStyle(){
+  const prev=$('#myNsPrev'), box=$('#myNsColors'), chk=$('#myNsCrown');
+  if(prev) prev.innerHTML=nameHtml({username:me.username,name:me.name,nickColor:myNsColor,crown:myNsCrown},me.name);
+  if(box && !box.dataset.built){
+    box.dataset.built='1';
+    for(const col of MY_NICK_COLORS){
+      const b=document.createElement('button'); b.type='button';
+      b.className='my-ns-sw'+(col===''?' none':'');
+      if(col) b.style.background=col;
+      b.dataset.col=col; b.title=col||'Без цвета';
+      b.onclick=()=>{ myNsColor=col; paintMyNickStyle(); saveMyNickStyle(); };
+      box.appendChild(b);
+    }
+  }
+  if(box) box.querySelectorAll('.my-ns-sw').forEach(s=>
+    s.classList.toggle('sel',(s.dataset.col||'')===myNsColor));
+  if(chk){ chk.checked=myNsCrown; }
+}
+function saveMyNickStyle(){
+  socket.emit('profile update',{name:me.name,bio:me.bio||'',nickColor:myNsColor,crown:myNsCrown},(res)=>{
+    if(res&&res.ok){
+      me=Object.assign({},me,{nickColor:myNsColor,crown:myNsCrown});
+      renderMeName(); setAvatar($('#meAva'),me);
+      try{ paintSettingsHeader(); }catch(e){}
+      try{ loadChats(); }catch(e){}
+    } else dgAlert((res&&res.error)||'Не удалось сохранить оформление');
+  });
+}
+(function wireMyNickStyle(){
+  const chk=$('#myNsCrown');
+  if(chk) chk.addEventListener('change',()=>{ myNsCrown=chk.checked; paintMyNickStyle(); saveMyNickStyle(); });
+  const btn=$('#bannerPickBtn'), inp=$('#bannerInput');
+  if(btn&&inp){
+    btn.onclick=()=>inp.click();
+    inp.addEventListener('change',async()=>{
+      const f=inp.files[0]; inp.value='';
+      if(!f) return;
+      if(!/^image\//.test(f.type||'')){ dgAlert('Выберите картинку (GIF, PNG, JPG)'); return; }
+      if(f.size>8*1024*1024){ dgAlert('Баннер больше 8 МБ — выберите файл поменьше'); return; }
+      if(!token){ dgAlert('Сначала войдите'); return; }
+      btn.disabled=true;
+      const fd=new FormData(); fd.append('banner',f); fd.append('token',token);
+      try{
+        const r=await fetch('/banner',{method:'POST',body:fd});
+        let j=null; try{ j=await r.json(); }catch(e){}
+        if(r.ok&&j&&j.ok){ me.banner=j.banner; paintBannerEdit(); try{loadChats();}catch(e){} }
+        else dgAlert((j&&j.error)||('Не удалось загрузить баннер (код '+r.status+')'));
+      }catch(e){ dgAlert('Не удалось загрузить баннер — проверьте соединение'); }
+      finally{ btn.disabled=false; }
+    });
+  }
+})();
 /* Доступные рамки аватарки */
 const FRAMES=[{id:'',name:'Без рамки',src:''},{id:'legend',name:'Legend',src:'/frames/frame_legend.png'}];
 function paintFramePicker(){
@@ -1514,11 +1614,14 @@ function renderChats(){
     const av=document.createElement('div');av.className='avatar';
     if(c.broadcast){av.innerHTML='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 18-5v12L3 14z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>';}
     else if(c.isGroup){av.classList.add('grp-av');av.innerHTML='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>';}
-    else setAvatar(av,c);
+    else { setAvatar(av,c); av.classList.add('clickable-name'); av.title='Открыть профиль';
+      av.onclick=(e)=>{ e.stopPropagation(); openUserProfile(c.username); }; }
     const body=document.createElement('div');body.className='ci-body';
     const top=document.createElement('div');top.className='ci-top';
     const nm=document.createElement('span');nm.className='ci-name';
     nm.innerHTML=nameHtml(c,c.name)+' '+badgesFor(c);
+    if(!c.broadcast && !c.isGroup){ nm.classList.add('clickable-name'); nm.title='Открыть профиль';
+      nm.onclick=(e)=>{ e.stopPropagation(); openUserProfile(c.username); }; }
     const tm=document.createElement('span');tm.className='ci-time';
     tm.textContent=c.last?fmtTime(c.last.at):'';
     top.appendChild(nm);top.appendChild(tm);
@@ -1594,7 +1697,8 @@ function renderHeader(){
     st.className='ch-status';st.style.cursor='pointer';
     st.onclick=openGroupPanel;
     $('#chName').style.cursor='pointer';
-    $('#chName').onclick=openGroupPanel;
+    $('#chName').onclick=(e)=>{ if(e) e.stopPropagation(); openGroupPanel(); };
+    $('#chAva').onclick=null; $('#chAva').classList.remove('clickable-name');
     $('#delBtn').style.display=(c.group.owner===me.username||isRoot())?'block':'none';
   } else {
     st.textContent=c.broadcast?'Официальный канал Darkgram':(c.online?'в сети':(c.lastSeen?'был(а) недавно':'не в сети'));
@@ -1603,8 +1707,30 @@ function renderHeader(){
     st.style.cursor='';st.onclick=null;
     $('#chName').style.cursor='';$('#chName').onclick=null;
     $('#delBtn').style.display=c.broadcast?'none':'block';
+    /* Личный чат: клик по нику/аве в шапке открывает профиль */
+    const av=$('#chAva'), nm=$('#chName');
+    if(c.broadcast){
+      if(av){ av.onclick=null; av.classList.remove('clickable-name'); }
+      if(nm){ nm.classList.remove('clickable-name'); }
+    } else {
+      if(av){ av.classList.add('clickable-name'); av.title='Открыть профиль';
+        /* Делегируем клик на контейнер: <img> внутри авы не глотает событие */
+        if(!av.dataset.profUser) av.dataset.profUser=c.username;
+        av.addEventListener('click',(e)=>{ if(e) e.stopPropagation(); openUserProfile(av.dataset.profUser); }); }
+      if(nm){ nm.classList.add('clickable-name'); nm.title='Открыть профиль';
+        nm.onclick=(e)=>{ if(e) e.stopPropagation(); openUserProfile(c.username); }; }
+    }
   }
   alignHeaders();
+}
+function updateComposer(){
+  const c=findChat(active);
+  const readOnly=c&&c.broadcast&&!isRoot();
+  $('#msgInput').disabled=!!readOnly;
+  $('#sendBtn').disabled=!!readOnly;
+  $('#attachBtn').style.display=(c&&c.broadcast&&!isRoot())?'none':'flex';
+  $('#msgInput').placeholder=readOnly?'Этот чат только для чтения':
+    (c&&c.broadcast?'Объявление для всех пользователей…':'Сообщение…');
 }
 
 /* ---------- Сообщения: имена отправителей и права ---------- */
@@ -1626,10 +1752,23 @@ function renderMessages(scrollToId){
     const col=document.createElement('div');col.className='col';
     if(isGrp&&!mine&&prevFrom!==m.from){
       const mm=grpC&&grpC.group?(grpC.group.members||[]).find(x=>x.username===m.from):null;
-      const sn=document.createElement('div');sn.className='msg-sender';
+      const sn=document.createElement('div');sn.className='msg-sender clickable-name';
       const fu=findChat(m.from);
       sn.innerHTML=nameHtml({username:m.from,nickColor:fu&&fu.nickColor,crown:fu&&fu.crown},(mm&&mm.name)||m.from);
+      sn.title='Открыть профиль';
+      sn.onclick=()=>openUserProfile(m.from);
       col.appendChild(sn);
+    }
+    /* Аватарка собеседника в личном чате — клик открывает профиль */
+    if(!isGrp&&!mine&&prevFrom!==m.from){
+      const wrap=document.createElement('div'); wrap.className='msg-ava clickable-name';
+      const fu=findChat(active);
+      const av=document.createElement('div'); av.className='avatar';
+      setAvatar(av, fu||{username:m.from});
+      wrap.title='Открыть профиль';
+      av.addEventListener('click',(e)=>{ e.stopPropagation(); openUserProfile(m.from); });
+      wrap.appendChild(av);
+      col.appendChild(wrap);
     }
     prevFrom=m.from;
     const bub=document.createElement('div');bub.className='bubble';
