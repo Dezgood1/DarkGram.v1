@@ -607,6 +607,9 @@ io.on('connection', (socket) => {
       const me = await userByToken(socket.data.token);
       if (!me) return cb && cb({ ok: false, error: 'Сначала войдите' });
       if (me.banned) return cb && cb({ ok: false, error: 'Аккаунт заблокирован администратором' });
+      if (security && !security.allowMessage(socket)) {
+        return cb && cb({ ok: false, error: 'Слишком часто — подождите пару секунд' });
+      }
 
       to = normalizeUsername(to);
       if (to === BROADCAST_CHAT) {

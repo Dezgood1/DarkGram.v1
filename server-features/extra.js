@@ -95,8 +95,66 @@ module.exports = function extraModule({ app, io, getDb, userByToken, emitTo }) {
     if (sender) emitTo(sender, ev, payload);
   }
 
+  /* ---------- Экспорт / резервная копия чата ---------- */
+  // Возвращает все сообщения чата в удобном для скачивания виде (JSON).
+  async function collectChatMessages(user, chatId) {
+    const db = getDb();
+    if (chatId === 'broadcast') {
+      return db.collection('messages').find({ broadcast: true }).sort({ createdAt: 1 }).limit(5000).toArray();
+    }
+    if (isGroupChat(chatId)) {
+      let oid;
+      try { oid = new ObjectId(chatId.slice(GP.length)); } catch (e) { return []; }
+      return db.collection('messages').find({ groupId: oid }).sort({ createdAt: 1 }).limit(5000).toArray();
+    }
+    // личный чат: сообщения в обе стороны
+    const other = String(chatId).split('__').filter(p => p && p !== user.username)[0] || chatId;
+    return db.collection('messages').find({
+      $or: [
+        { from: user.username, to: other },
+        { from: other, to: user.username },
+      ],
+    }).sort({ createdAt: 1 }).limit(5000).toArray();
+  }
+
+  function normalizeExport(m) {
+    return {
+      at: m.createdAt || null,
+      from: m.from || '',
+      text: m.text || '',
+      img: m.img || null,
+      voice: m.voice || null,
+      file: m.file ? { name: m.fileName || '', size: m.fileSize || 0, url: m.file } : null,
+      replyTo: m.replyTo || null,
+    };
+  }
+
   /* ---------- Реакции ---------- */
   io.on('connection', (socket) => {
+    /* --- Экспорт чата: отдаём JSON --- */
+    socket.on('export chat', async ({ chatId }, cb) => {
+      try {
+        const user = await me(socket);
+        if (!user) return cb && cb({ ok: false, error: 'Сначала войдите' });
+        const target = String(chatId || '').trim();
+        if (!target) return cb && cb({ ok: false, error: 'Чат не выбран' });
+        if (!(await canAccessChat(user, target))) {
+          return cb && cb({ ok: false, error: 'Нет доступа к этому чату' });
+        }
+        const raw = await collectChatMessages(user, target);
+        const messages = (raw || []).map(normalizeExport);
+        cb && cb({
+          ok: true,
+          title: target === 'broadcast' ? 'Darkgram' : target,
+          exportedAt: new Date().toISOString(),
+          count: messages.length,
+          messages,
+        });
+      } catch (e) {
+        cb && cb({ ok: false, error: 'Не удалось экспортировать чат' });
+      }
+    });
+
     socket.on('react message', async ({ id, emoji }, cb) => {
       try {
         const user = await me(socket);

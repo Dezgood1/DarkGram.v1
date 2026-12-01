@@ -110,6 +110,31 @@ module.exports = function securityModule({ getDb, userByToken, emitTo, io, onLog
 
   function noteOk(key) { attempts.delete(key); }
 
+  /* ---------- Ограничение частоты сообщений ---------- */
+  // Не больше MSG_LIMIT сообщений за MSG_WINDOW мс с одного сокета.
+  // Защищает от флуда и случайных зацикливаний клиента.
+  const MSG_LIMIT = 20;
+  const MSG_WINDOW = 10 * 1000;
+  const msgTimes = new Map(); // socket.id -> [timestamps]
+
+  function allowMessage(socket) {
+    const id = socket && socket.id;
+    if (!id) return true;
+    const now = Date.now();
+    const list = (msgTimes.get(id) || []).filter(t => now - t < MSG_WINDOW);
+    if (list.length >= MSG_LIMIT) {
+      msgTimes.set(id, list);
+      return false;
+    }
+    list.push(now);
+    msgTimes.set(id, list);
+    return true;
+  }
+
+  function resetMsgLimit(socket) {
+    if (socket && socket.id) msgTimes.delete(socket.id);
+  }
+
   /* ---------- Сессии ---------- */
   // В базе у пользователя хранится список активных сессий (до 20).
   const MAX_SESSIONS = 20;
@@ -175,6 +200,8 @@ module.exports = function securityModule({ getDb, userByToken, emitTo, io, onLog
 
   /* ---------- События сокета ---------- */
   io.on('connection', (socket) => {
+    socket.on('disconnect', () => { resetMsgLimit(socket); });
+
     /* --- 2FA: состояние --- */
     socket.on('2fa status', async (cb) => {
       try {
@@ -350,5 +377,7 @@ module.exports = function securityModule({ getDb, userByToken, emitTo, io, onLog
     touchSession,
     revokeSession,
     publicSessions,
+    allowMessage,
+    resetMsgLimit,
   };
 };

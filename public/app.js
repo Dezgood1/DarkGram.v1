@@ -570,6 +570,63 @@ function jumpTo(id){
   renderMessages(id);
 }
 
+/* ---------- Медиа чата ---------- */
+function openMediaModal(){
+  if(!active) return;
+  const modal=$('#mediaModal'), grid=$('#mediaGrid'), sub=$('#mediaSub');
+  if(!modal||!grid) return;
+  grid.innerHTML='';
+  sub.textContent='Загрузка…';
+  const msgs=store[active]||[];
+  const imgs=msgs.filter(m=>m&&m.img);
+  sub.textContent=imgs.length?('Картинок: '+imgs.length):'В этом чате пока нет картинок';
+  for(const m of imgs){
+    const cell=document.createElement('div');
+    cell.className='media-cell';
+    const img=document.createElement('img');
+    img.src=m.img; img.loading='lazy'; img.alt='';
+    img.onclick=()=>window.open(m.img,'_blank');
+    cell.appendChild(img);
+    grid.appendChild(cell);
+  }
+  if(!imgs.length){
+    const em=document.createElement('div');
+    em.className='media-empty';
+    em.textContent='Здесь появятся фото из переписки';
+    em.style.gridColumn='1 / -1';
+    grid.appendChild(em);
+  }
+  modal.classList.add('active');
+}
+(function(){
+  const mb=$('#mediaBtn');
+  if(mb) mb.onclick=()=>openMediaModal();
+  const mc=$('#mediaClose');
+  if(mc) mc.onclick=()=>{ const m=$('#mediaModal'); if(m)m.classList.remove('active'); };
+})();
+
+/* ---------- Экспорт переписки ---------- */
+(function(){
+  const btn=$('#exportChatBtn');
+  if(!btn) return;
+  btn.onclick=()=>{
+    if(!active){ dgAlert('Откройте чат, который нужно сохранить'); return; }
+    socket.emit('export chat',{chatId:active},(r)=>{
+      if(!r||!r.ok){ dgAlert((r&&r.error)||'Не удалось экспортировать'); return; }
+      try{
+        const data=JSON.stringify({title:r.title,exportedAt:r.exportedAt,count:r.count,messages:r.messages},null,2);
+        const blob=new Blob([data],{type:'application/json'});
+        const url=URL.createObjectURL(blob);
+        const a=document.createElement('a');
+        a.href=url;
+        a.download='darkgram-'+(r.title||'chat').replace(/[^\w\-]+/g,'_')+'-'+Date.now()+'.json';
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(()=>URL.revokeObjectURL(url),3000);
+      }catch(e){ dgAlert('Не удалось сохранить файл'); }
+    });
+  };
+})();
+
 /* ---------- Реакции: выбор эмодзи ---------- */
 const REACTIONS=['❤️','🔥','😂','👍','😮','😢','🎉'];
 let reactPicker=null, reactBackdrop=null;
@@ -2140,8 +2197,26 @@ const GP = 'group:';
   // Esc на ПК также закрывает открытый чат (только если не открыт диалог)
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
+    const mm = document.querySelector('#mediaModal.active');
+    if (mm) { mm.classList.remove('active'); return; }
     if (document.querySelector('.dg-overlay, .gp-overlay')) return;
     if (active) closeChat();
+  });
+
+  // Горячие клавиши
+  document.addEventListener('keydown', (e) => {
+    const tag = (e.target && e.target.tagName || '').toLowerCase();
+    const typing = tag === 'input' || tag === 'textarea' || (e.target && e.target.isContentEditable);
+    // Alt+M — медиа чата
+    if (e.altKey && (e.key === 'm' || e.key === 'M' || e.key === 'ь' || e.key === 'Ь')) {
+      if (active) { e.preventDefault(); openMediaModal(); }
+      return;
+    }
+    // Alt+P — профиль
+    if (e.altKey && (e.key === 'p' || e.key === 'P' || e.key === 'з' || e.key === 'З')) {
+      if (me) { e.preventDefault(); $('#profileBtn') && $('#profileBtn').click(); }
+      return;
+    }
   });
 
   // Аппаратная кнопка «Назад» на Android / свайп-назад в iOS-браузере
