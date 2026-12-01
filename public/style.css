@@ -163,6 +163,13 @@ form{display:none}form.active{display:block}
 /* ---------- Мобильная адаптация ---------- */
 .row.show-actions .msg-actions{display:flex}
 
+/* Кнопка «Закрыть чат» — только на ПК, на телефоне есть «Назад» */
+#chatClose{display:none}
+@media (min-width:769px){
+  #chatClose{display:flex}
+  .mobile-back{display:none !important}
+}
+
 @media (max-width: 768px){
   /* Экран входа */
   #auth{align-items:flex-start;overflow-y:auto;padding:20px 0}
@@ -213,7 +220,46 @@ form{display:none}form.active{display:block}
   /* Модалки не вылезают за экран */
   .modal-card{width:calc(100% - 32px);max-width:360px}
   .dg-card{width:calc(100% - 32px);max-width:340px}
+  .gp-card{width:calc(100% - 32px);max-width:370px}
+
+  /* Планшеты в портрете: список чуть уже, чтобы чат не сжимался в ноль */
+  @media (min-width: 600px){
+    #sidebar{width:288px;flex:0 0 288px}
+    #app.mobile-chat-open #sidebar{display:none}
+    #app.mobile-chat-open #chatArea{display:flex}
+  }
 }
+
+/* ---------- Узкие телефоны (iPhone SE, Android 360dp) ---------- */
+@media (max-width: 400px){
+  #chatHeader{padding:8px 10px;gap:6px}
+  .ch-name{font-size:14px}
+  .icon-btn{width:38px;height:38px}
+  #messages{padding:10px 8px}
+  .col{max-width:90%}
+  .composer{padding:8px;gap:5px}
+  #sendBtn{padding:10px 12px}
+  .chat-item,.user-item{padding:10px 12px;gap:10px}
+  .avatar{width:42px;height:42px}
+}
+
+/* ---------- Высокие/вырезанные экраны: не режем шапку ---------- */
+@supports (padding: env(safe-area-inset-top)){
+  #chatHeader{padding-top:calc(10px + env(safe-area-inset-top))}
+  #messages{scroll-padding-bottom:env(safe-area-inset-bottom)}
+}
+/* iOS не должен дергать масштаб при фокусе любого текстового поля */
+input, textarea, select{font-size:16px}
+@media (min-width:769px){ input, textarea, select{font-size:14px} }
+/* Тач: убираем двойной тап-зум и подсветку по всему интерфейсу */
+html{ -webkit-text-size-adjust:100%; }
+button, .chat-item, .user-item, .icon-btn{ touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
+/* ПК: курсор-рука и ховер для кнопки закрытия */
+@media (hover:hover){
+  #chatClose:hover{color:var(--danger);background:rgba(239,68,68,.12)}
+}
+/* Кинестетика: при прокрутке ленты на мобиле шапка не «прыгает» */
+#messages{ overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
 /* Аватарки: картинка заполняет кружок целиком */
 .avatar img,
 .ava img,

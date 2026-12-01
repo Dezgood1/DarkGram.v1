@@ -354,10 +354,23 @@ function padMessages(){
 window.addEventListener('resize',()=>{ alignHeaders(); padMessages(); });
 
 /* ---------- Открытие чата ---------- */
+function closeChat(){
+  active=null; replyTo=null; updateReplyBar();
+  $('#chatWrap').classList.remove('active');
+  $('#empty').style.display='flex';
+  const app=$('#app'); if(app) app.classList.remove('mobile-chat-open');
+  renderChats();
+}
 function openChat(username,scrollId){
   active=username; replyTo=null; updateReplyBar();
   $('#empty').style.display='none';
   $('#chatWrap').classList.add('active');
+  /* На телефоне чат обязан открыться на весь экран — неважно,
+     тапом по списку его открыли, из поиска или по уведомлению. */
+  const appEl=document.getElementById('app');
+  if(appEl && window.matchMedia && window.matchMedia('(max-width: 768px)').matches){
+    appEl.classList.add('mobile-chat-open');
+  }
   const c=findChat(username); if(c)c.unread=0;
   renderChats(); renderHeader(); updateComposer(); $('#typing').textContent='';
   if(username===BROADCAST){
@@ -1619,14 +1632,29 @@ const GP = 'group:';
     b.className = 'icon-btn mobile-back';
     b.setAttribute('aria-label', 'Назад к списку чатов');
     b.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>';
-    b.addEventListener('click', () => { if (app) app.classList.remove('mobile-chat-open'); });
+    b.addEventListener('click', (e) => { e.preventDefault(); closeChat(); });
     header.insertBefore(b, header.firstChild);
   }
 
-  // Тап по чату в списке — открываем чат на весь экран
+  // Крестик в шапке — полное закрытие чата (ПК и мобилки)
+  const closeBtn = document.getElementById('chatClose');
+  if (closeBtn) closeBtn.addEventListener('click', (e) => { e.preventDefault(); closeChat(); });
+
+  // Esc на ПК также закрывает открытый чат (только если не открыт диалог)
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    if (document.querySelector('.dg-overlay, .gp-overlay')) return;
+    if (active) closeChat();
+  });
+
+  // Аппаратная кнопка «Назад» на Android / свайп-назад в iOS-браузере
+  history.replaceState({ dg: 'root' }, '');
+  window.addEventListener('popstate', () => {
+    if (active) { closeChat(); }
+  });
   document.addEventListener('click', (e) => {
     if (!isMobile() || !app) return;
-    if (e.target.closest('.chat-item')) app.classList.add('mobile-chat-open');
+    if (e.target.closest('.chat-item')) history.pushState({ dg: 'chat' }, '');
   }, true);
 
   // Тап по сообщению — показать кнопки (ответить, реакции и т.д.)
