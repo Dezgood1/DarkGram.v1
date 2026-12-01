@@ -183,8 +183,30 @@ function bindAuth(formId,btnText,send){
   });
   if(!f)console.warn('[Darkgram] не найдена форма '+formId);
 }
-bindAuth('#loginForm','войти',()=>socket.emit('login',{username:$('#loginUser').value,password:$('#loginPass').value},(res)=>{ if(res&&res.ok)enter(res); else $('#loginErr').textContent=(res&&res.error)||'Ошибка входа'; }));
-bindAuth('#rootForm','войти как root',()=>socket.emit('login',{username:$('#rootUser').value,password:$('#rootPass').value},(res)=>{ if(res&&res.ok)enter(res); else $('#rootErr').textContent=(res&&res.error)||'Ошибка входа'; }));
+bindAuth('#loginForm','войти',()=>socket.emit('login',{username:$('#loginUser').value,password:$('#loginPass').value},async(res)=>{
+  if(res&&res.ok){ enter(res); return; }
+  if(res&&res.need2fa){
+    const code=await dgPrompt('Введите 6-значный код из приложения-аутентификатора',{title:'Двухфакторная защита',input:true,okText:'Войти',validate:v=>/^\d{6}$/.test(v.trim())?'Введите 6 цифр':null});
+    if(code===null){ $('#loginErr').textContent=''; return; }
+    socket.emit('2fa login',{code:code.trim(),temp:res.temp},(r2)=>{
+      if(r2&&r2.ok) enter(r2); else $('#loginErr').textContent=(r2&&r2.error)||'Неверный код';
+    });
+    return;
+  }
+  $('#loginErr').textContent=(res&&res.error)||'Ошибка входа';
+}));
+bindAuth('#rootForm','войти как root',()=>socket.emit('login',{username:$('#rootUser').value,password:$('#rootPass').value},async(res)=>{
+  if(res&&res.ok){ enter(res); return; }
+  if(res&&res.need2fa){
+    const code=await dgPrompt('Введите 6-значный код из приложения-аутентификатора',{title:'Двухфакторная защита',input:true,okText:'Войти',validate:v=>/^\d{6}$/.test(v.trim())?'Введите 6 цифр':null});
+    if(code===null){ $('#rootErr').textContent=''; return; }
+    socket.emit('2fa login',{code:code.trim(),temp:res.temp},(r2)=>{
+      if(r2&&r2.ok) enter(r2); else $('#rootErr').textContent=(r2&&r2.error)||'Неверный код';
+    });
+    return;
+  }
+  $('#rootErr').textContent=(res&&res.error)||'Ошибка входа';
+}));
 bindAuth('#regForm','зарегистрироваться',()=>socket.emit('register',{name:$('#regName').value,username:$('#regUser').value,password:$('#regPass').value},(res)=>{ if(res&&res.ok)enter(res); else $('#regErr').textContent=(res&&res.error)||'Ошибка регистрации'; }));
 socket.on('connect',()=>console.log('[Darkgram] связь с сервером установлена'));
 
@@ -821,7 +843,113 @@ $('#profileBtn').onclick=()=>{
   $('#profName').value=me.name; $('#profBio').value=me.bio||'';
   $('#profUser').value='@'+me.username; $('#profErr').textContent='';
   paintAvatarEdit();
+  refreshSecurityPanel();
   $('#profileModal').classList.add('active');
+};
+
+/* ---------- Безопасность: 2FA, сессии, звук ---------- */
+function refreshSecurityPanel(){
+  const st=$('#tfaState'), box=$('#tfaBox');
+  if(st) st.textContent='…';
+  socket.emit('2fa status',(r)=>{
+    if(!st||!box) return;
+    const on=!!(r&&r.ok&&r.enabled);
+    st.textContent=on?'включена':'выключена';
+    st.className='sec-state'+(on?' on':'');
+    box.innerHTML=on?'':'';
+    if(!on) return;
+    const b=document.createElement('button');
+    b.className='gm-btn danger';
+    b.textContent='Отключить 2FA';
+    b.onclick=()=>disable2fa();
+    box.appendChild(b);
+    if(on){
+      const h=document.createElement('div');
+      h.className='gm-sub';
+      h.style.marginTop='6px';
+      h.textContent='Код из приложения-аутентификатора требуется при каждом входе.';
+      box.appendChild(h);
+    }
+  });
+  loadSessions();
+  const snd=$('#soundToggle');
+  if(snd) snd.checked=localStorage.getItem('darkgram_sound')!=='off';
+}
+function setup2fa(){
+  socket.emit('2fa setup',async(r)=>{
+    if(!r||!r.ok){ dgAlert((r&&r.error)||'Не удалось начать настройку'); return; }
+    const secret=r.secret||'';
+    const code=await dgPrompt(
+      'Добавьте аккаунт в приложение-аутентификатор (Google Authenticator, Authy) и введите 6-значный код.\n\nСекретный ключ:\n'+secret,
+      {title:'Настройка 2FA',okText:'Включить',validate:v=>/^\d{6}$/.test(v.trim())?'Введите 6 цифр':null,value:''});
+    if(code===null) return;
+    socket.emit('2fa enable',{code:code.trim()},(res)=>{
+      if(res&&res.ok){ dgAlert('Двухфакторка включена','Готово'); refreshSecurityPanel(); }
+      else dgAlert((res&&res.error)||'Неверный код');
+    });
+  });
+}
+async function disable2fa(){
+  if(!(await dgConfirm('Отключить двухфакторную защиту? Аккаунт станет менее защищённым.',{title:'Отключение 2FA',danger:true,okText:'Отключить'}))) return;
+  const pw=await dgPrompt('Введите пароль для подтверждения:',{title:'Отключение 2FA',input:true,okText:'Отключить'});
+  if(pw===null) return;
+  socket.emit('2fa disable',{password:pw},(r)=>{
+    if(r&&r.ok){ dgAlert('2FA отключена','Готово'); refreshSecurityPanel(); }
+    else dgAlert((r&&r.error)||'Не удалось отключить');
+  });
+}
+function loadSessions(){
+  const list=$('#sessionsList');
+  if(!list) return;
+  socket.emit('sessions list',(r)=>{
+    if(!r||!r.ok){ list.innerHTML='<div class="gm-sub">Не удалось загрузить</div>'; return; }
+    const arr=r.sessions||[];
+    list.innerHTML='';
+    if(!arr.length){ list.innerHTML='<div class="gm-sub">Нет активных устройств</div>'; return; }
+    for(const s of arr){
+      const row=document.createElement('div');
+      row.className='sess-row';
+      const info=document.createElement('div');
+      info.className='gm-body';
+      info.innerHTML='<div class="gm-name">'+esc(s.label||'Устройство')+(s.current?' <span class="sess-cur">текущее</span>':'')+'</div>'
+        +'<div class="gm-sub">'+esc(s.ip||'')+' · '+esc(fmtSessionDate(s.lastSeen))+'</div>';
+      row.appendChild(info);
+      if(!s.current){
+        const b=document.createElement('button');
+        b.className='gm-btn danger';
+        b.textContent='Завершить';
+        b.onclick=()=>socket.emit('sessions revoke',{id:s.id},(res)=>{
+          if(res&&res.ok){ loadSessions(); } else dgAlert((res&&res.error)||'Не удалось');
+        });
+        row.appendChild(b);
+      }
+      list.appendChild(row);
+    }
+  });
+}
+function fmtSessionDate(v){
+  if(!v) return 'давно';
+  const d=new Date(v); if(isNaN(d.getTime())) return 'давно';
+  const diff=Date.now()-d.getTime();
+  if(diff<60*1000) return 'только что';
+  if(diff<3600*1000) return Math.floor(diff/60000)+' мин назад';
+  if(diff<24*3600*1000) return Math.floor(diff/3600000)+' ч назад';
+  return d.toLocaleDateString('ru-RU');
+}
+document.addEventListener('change',(e)=>{
+  if(e.target&&e.target.id==='soundToggle'){
+    localStorage.setItem('darkgram_sound',e.target.checked?'on':'off');
+  }
+});
+const tsb=$('#tfaSetupBtn');
+if(tsb) tsb.onclick=()=>setup2fa();
+const srb=$('#sessionsRevokeOthers');
+if(srb) srb.onclick=async()=>{
+  if(!(await dgConfirm('Завершить все остальные сессии? На других устройствах потребуется повторный вход.',{title:'Выйти везде',danger:true,okText:'Завершить'}))) return;
+  socket.emit('sessions revoke others',(r)=>{
+    if(r&&r.ok){ loadSessions(); dgAlert('Другие сессии завершены','Готово'); }
+    else dgAlert((r&&r.error)||'Не удалось');
+  });
 };
 function paintAvatarEdit(){
   const ae=$('#avatarEdit'); ae.innerHTML='';

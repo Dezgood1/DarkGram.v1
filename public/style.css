@@ -310,6 +310,16 @@ button, .chat-item, .user-item, .icon-btn{ touch-action:manipulation; -webkit-ta
 .pinned-bar .pb-txt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pinned-bar svg{flex-shrink:0;color:var(--accent-2)}
 
+/* Безопасность в профиле */
+.sec-block{margin-top:6px;padding:12px 0;border-top:1px solid rgba(255,255,255,.07)}
+.sec-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;font-weight:600;margin-bottom:8px}
+.sec-state{font-size:11.5px;font-weight:600;color:var(--muted,#8b8b9e)}
+.sec-state.on{color:#34d399}
+.sec-body{font-size:12.5px;color:var(--muted,#8b8b9e)}
+.sess-row{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.05)}
+.sess-row:last-child{border-bottom:none}
+.sess-cur{font-size:10px;font-weight:700;color:#c4b5fd;background:rgba(139,92,246,.22);border-radius:8px;padding:1px 6px;margin-left:4px}
+
 /* ---------- Меню действий по выделенному тексту ---------- */
 .sel-backdrop{
   position:fixed;inset:0;z-index:9000;

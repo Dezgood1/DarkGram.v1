@@ -191,6 +191,31 @@
       <input id="profUser" class="input" disabled>
       <p class="hint">@username изменить нельзя — по нему вас находят друзья</p>
     </div>
+    <div class="sec-block">
+      <div class="sec-head">
+        <span>Двухфакторная защита</span>
+        <span class="sec-state" id="tfaState">—</span>
+      </div>
+      <div class="sec-body" id="tfaBox">
+        <button class="gm-btn" id="tfaSetupBtn">Включить 2FA</button>
+      </div>
+    </div>
+    <div class="sec-block">
+      <div class="sec-head">
+        <span>Активные устройства</span>
+        <button class="gm-btn danger" id="sessionsRevokeOthers" title="Завершить все остальные сессии">Выйти везде</button>
+      </div>
+      <div class="sec-body" id="sessionsList"><div class="gm-sub">Загрузка…</div></div>
+    </div>
+    <div class="sec-block">
+      <div class="sec-head"><span>Звук упоминаний</span></div>
+      <div class="sec-body">
+        <label class="grp-check" style="border:none;padding:4px 0">
+          <input type="checkbox" id="soundToggle" checked>
+          <span>Играть звук, когда меня упоминают</span>
+        </label>
+      </div>
+    </div>
     <div class="modal-btns">
       <button class="btn-ghost" id="logoutBtn">Выйти</button>
       <button class="btn-add" id="profileSave">Сохранить</button>

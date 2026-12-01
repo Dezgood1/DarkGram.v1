@@ -357,6 +357,22 @@ async function start() {
   }
 }
 
+/* ---------- Модуль безопасности: 2FA, сессии, антиперебор ---------- */
+let security = null;
+try {
+  const securityModule = require('./server-features/security');
+  security = securityModule({
+    getDb: () => db,
+    userByToken,
+    emitTo,
+    io,
+    publicUser,
+    onLoggedIn: (sock, user) => enterUser(sock, user),
+  });
+} catch (e) {
+  console.error('❌ Не удалось подключить server-features/security.js:', e.message);
+}
+
 io.on('connection', (socket) => {
   console.log('👤 Подключение:', socket.id);
 
@@ -403,6 +419,7 @@ io.on('connection', (socket) => {
       };
       await db.collection('users').insertOne(doc);
       enterUser(socket, doc);
+      if (security) { try { await security.registerSession(username, token, socket); } catch (e) {} }
       console.log('🆕 Регистрация: @' + username);
       cb({ ok: true, me: publicUser(doc), token });
       await pushAdminList();
@@ -419,16 +436,28 @@ io.on('connection', (socket) => {
       if (!user) {
         return cb({ ok: false, error: 'Аккаунт не найден — перейдите на вкладку «Регистрация»' });
       }
+      if (security && security.isLocked(security.attemptKey(socket, username))) {
+        return cb({ ok: false, error: 'Слишком много попыток входа — подождите 10 минут' });
+      }
       if (!checkPassword(String(password || ''), user.passSalt, user.passHash)) {
+        if (security) security.noteFail(security.attemptKey(socket, username));
         return cb({ ok: false, error: 'Неверный пароль' });
       }
       if (user.banned) {
         return cb({ ok: false, error: 'Аккаунт заблокирован администратором' });
       }
+      if (security) security.noteOk(security.attemptKey(socket, username));
+      /* Включена двухфакторка: не пускаем без кода */
+      if (user.twofaEnabled) {
+        const temp = crypto.randomBytes(16).toString('hex');
+        socket.data.twofaTemp = { username: user.username, temp, until: Date.now() + 5 * 60 * 1000 };
+        return cb({ ok: false, need2fa: true, username: user.username, temp, error: 'Введите код из приложения-аутентификатора' });
+      }
       const token = crypto.randomBytes(24).toString('hex');
       await db.collection('users').updateOne({ _id: user._id }, { $set: { sessionToken: token, lastSeen: new Date() } });
       const fresh = await db.collection('users').findOne({ _id: user._id });
       enterUser(socket, fresh);
+      if (security) { try { await security.registerSession(fresh.username, token, socket); } catch (e) {} }
       console.log('🔑 Вход: @' + username);
       cb({ ok: true, me: publicUser(fresh), token });
     } catch (e) {
@@ -445,6 +474,7 @@ io.on('connection', (socket) => {
         return cb({ ok: false, error: 'Аккаунт заблокирован администратором' });
       }
       enterUser(socket, user);
+      if (security) { try { await security.touchSession(user.username, token); } catch (e) {} }
       cb({ ok: true, me: publicUser(user), token });
     } catch (e) {
       cb({ ok: false });
