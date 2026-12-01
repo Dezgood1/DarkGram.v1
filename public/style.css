@@ -3,6 +3,14 @@
   --text:#ececf2; --muted:#8f8fa0; --accent:#8b5cf6; --accent-2:#a78bfa;
   --bubble-other:#26262f; --green:#22c55e; --danger:#f87171; --gold:#fbbf24;
 }
+/* Светлая тема: переопределяем только переменные — вся вёрстка на них */
+html.light{
+  --bg:#f3f2f8; --panel:#ffffff; --panel2:#f6f5fb; --border:#e2e0ec;
+  --text:#1c1b24; --muted:#6b6a7a; --accent:#7c3aed; --accent-2:#6d28d9;
+  --bubble-other:#eceaf5; --green:#16a34a; --danger:#dc2626; --gold:#d97706;
+}
+html.light body{background:var(--bg);color:var(--text)}
+html.light #auth{background:radial-gradient(900px 500px at 25% 15%,#e9e3ff 0%,var(--bg) 55%)}
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%}
 body{background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,sans-serif;overflow:hidden}

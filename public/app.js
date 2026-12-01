@@ -770,11 +770,52 @@ setInterval(()=>{
   if(changed)renderChats();
 },1000);
 
+/* ---------- Картинки: сжатие перед загрузкой ---------- */
+function compressImage(file){
+  // Большие фото ужимаем в браузере — быстрее грузятся и меньше трафика.
+  return new Promise((resolve)=>{
+    try{
+      if(!file || !/^image\//.test(file.type||'')) return resolve(file);
+      if(file.type==='image/gif') return resolve(file); // анимацию не трогаем
+      if(file.size < 300*1024) return resolve(file);    // мелкое сжимать незачем
+      const img=new Image();
+      const url=URL.createObjectURL(file);
+      img.onload=()=>{
+        URL.revokeObjectURL(url);
+        const MAX=1600;
+        let w=img.naturalWidth||img.width, h=img.naturalHeight||img.height;
+        if(!w||!h) return resolve(file);
+        if(w>MAX||h>MAX){
+          if(w>=h){ h=Math.round(h*MAX/w); w=MAX; }
+          else { w=Math.round(w*MAX/h); h=MAX; }
+        }
+        const cv=document.createElement('canvas');
+        cv.width=w; cv.height=h;
+        const ctx=cv.getContext('2d');
+        ctx.drawImage(img,0,0,w,h);
+        cv.toBlob((blob)=>{
+          if(!blob || blob.size>=file.size) return resolve(file);
+          try{
+            const name=(file.name||'photo').replace(/\.[^.]+$/,'')+'.jpg';
+            resolve(new File([blob],name,{type:'image/jpeg'}));
+          }catch(e){ resolve(file); }
+        },'image/jpeg',0.82);
+      };
+      img.onerror=()=>{ URL.revokeObjectURL(url); resolve(file); };
+      img.src=url;
+    }catch(e){ resolve(file); }
+  });
+}
+
 /* ---------- Картинки ---------- */
 $('#attachBtn').onclick=()=>$('#fileInput').click();
 $('#fileInput').addEventListener('change',async()=>{
-  const f=$('#fileInput').files[0]; $('#fileInput').value='';
-  if(!f||!active)return;
+  const raw=$('#fileInput').files[0]; $('#fileInput').value='';
+  if(!raw||!active)return;
+  if(!/^image\//.test(raw.type||'')){ dgAlert('Выберите картинку (jpg, png, webp)'); return; }
+  if(!token){ dgAlert('Сначала войдите'); return; }
+  const btn=$('#attachBtn'); if(btn) btn.style.opacity='.5';
+  const f=await compressImage(raw);
   const fd=new FormData(); fd.append('image',f); fd.append('token',token);
   try{ const r=await fetch('/upload',{method:'POST',body:fd}); const j=await r.json();
     if(j.ok){
@@ -783,6 +824,7 @@ $('#fileInput').addEventListener('change',async()=>{
     } else dgAlert(j.error||'Не удалось отправить картинку');
     replyTo=null; updateReplyBar();
   }catch(e){ dgAlert('Не удалось отправить картинку'); }
+  finally{ if(btn) btn.style.opacity=''; }
 });
 
 /* ---------- Файлы (любые) ---------- */
@@ -936,11 +978,30 @@ function fmtSessionDate(v){
   if(diff<24*3600*1000) return Math.floor(diff/3600000)+' ч назад';
   return d.toLocaleDateString('ru-RU');
 }
+/* ---------- Тема ---------- */
+function applyTheme(light){
+  document.documentElement.classList.toggle('light',!!light);
+  try{ localStorage.setItem('darkgram_theme',light?'light':'dark'); }catch(e){}
+  const meta=document.querySelector('meta[name="theme-color"]');
+  if(meta) meta.setAttribute('content',light?'#f3f2f8':'#14121c');
+}
+try{ applyTheme(localStorage.getItem('darkgram_theme')==='light'); }catch(e){}
+
 document.addEventListener('change',(e)=>{
   if(e.target&&e.target.id==='soundToggle'){
     localStorage.setItem('darkgram_sound',e.target.checked?'on':'off');
   }
+  if(e.target&&e.target.id==='themeToggle'){
+    applyTheme(e.target.checked);
+  }
 });
+/* Отмечаем чекбокс темы, когда открывается профиль */
+const _refreshSecOrig=refreshSecurityPanel;
+refreshSecurityPanel=function(){
+  _refreshSecOrig();
+  const tt=$('#themeToggle');
+  if(tt){ try{ tt.checked=document.documentElement.classList.contains('light'); }catch(e){} }
+};
 const tsb=$('#tfaSetupBtn');
 if(tsb) tsb.onclick=()=>setup2fa();
 const srb=$('#sessionsRevokeOthers');
