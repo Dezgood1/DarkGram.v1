@@ -229,9 +229,9 @@ form{display:none}form.active{display:block}
 
 /* Список пользователей (админ): иконки — по наведению, текст дышит */
 @media (min-width:769px){
-  .user-item .ui-actions{opacity:0;transition:opacity .15s ease}
+  .user-item .ui-actions{display:none}
   .user-item:hover .ui-actions,
-  .user-item:focus-within .ui-actions{opacity:1}
+  .user-item:focus-within .ui-actions{display:flex}
 }
 
 /* ---------- Мобильные мелочи ---------- */

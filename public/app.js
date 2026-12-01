@@ -249,8 +249,8 @@ function renderAdminUsers(){
     const av=document.createElement('div'); av.className='avatar'; setAvatar(av,u);
     const body=document.createElement('div'); body.className='ci-body';
     const nm=document.createElement('div'); nm.className='ci-name';
-    nm.innerHTML=esc(u.name)+' '+badgesFor(u);
-    const un=document.createElement('div'); un.className='ci-last'; un.textContent='@'+u.username;
+    nm.innerHTML=esc(u.name)+' '+badgesFor(u); nm.title=u.name;
+    const un=document.createElement('div'); un.className='ci-last'; un.textContent='@'+u.username; un.title='@'+u.username;
     const st=document.createElement('div'); st.className='ci-last';
     st.textContent=u.banned?'заблокирован':(u.online?'в сети':(u.lastSeen?'был(а) недавно':'не в сети'));
     if(u.banned)st.style.color='var(--danger)'; else if(u.online)st.style.color='var(--green)';
