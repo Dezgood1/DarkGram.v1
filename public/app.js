@@ -1187,11 +1187,43 @@ function paintSettingsHeader(){
   if(nameEl) nameEl.innerHTML=nameHtml(me,me.name);
   if(lg) lg.textContent='@'+me.username;
   if(box){ box.className='avatar sc-avatar'; setAvatar(box,me); }
+  const on=$('#scOnline');
+  if(on) on.style.display='';
+}
+/* Список друзей (личные чаты) в панели */
+function paintSettingsFriends(){
+  const box=$('#scFriends'); if(!box) return;
+  box.innerHTML='';
+  const list=(chats||[]).filter(c=>!c.isGroup && !c.group && c.username!==BROADCAST);
+  if(!list.length){
+    const e=document.createElement('div'); e.className='sc-empty';
+    e.textContent='Пока нет друзей'; box.appendChild(e); return;
+  }
+  for(const c of list){
+    const row=document.createElement('div'); row.className='sc-fr';
+    const av=document.createElement('div'); av.className='avatar';
+    av.style.width='32px'; av.style.height='32px'; av.style.fontSize='13px';
+    setAvatar(av,c);
+    const txt=document.createElement('div'); txt.style.minWidth='0'; txt.style.flex='1';
+    const nm=document.createElement('div'); nm.className='sc-fr-name';
+    nm.innerHTML=nameHtml(c,c.name);
+    const sub=document.createElement('div'); sub.className='sc-fr-sub';
+    sub.textContent=c.online?'в сети':'@'+c.username;
+    txt.appendChild(nm); txt.appendChild(sub);
+    row.appendChild(av); row.appendChild(txt);
+    row.onclick=()=>{
+      $('#profileModal').classList.remove('active');
+      openSettingsPanel();
+      openChat(c.username);
+    };
+    box.appendChild(row);
+  }
 }
 (function wireSettingsPanel(){
   const nav=$('#scMenu');
   if(nav) nav.addEventListener('click',(e)=>{
     const row=e.target.closest('.sc-row'); if(!row) return;
+    if(row.dataset.sc==='friends') paintSettingsFriends();
     showSettingsPanel(row.dataset.sc);
   });
   const modal=$('#profileModal');

@@ -12,8 +12,8 @@
 <link rel="icon" type="image/svg+xml" href="/icon.svg">
 <link rel="apple-touch-icon" href="/icon.svg">
 <title>Darkgram</title>
-<link rel="stylesheet" href="/style.css?v=20">
-<link rel="stylesheet" href="/glass.css?v=3">
+<link rel="stylesheet" href="/style.css?v=21">
+<link rel="stylesheet" href="/glass.css?v=4">
 </head>
 <body>
 
@@ -188,15 +188,16 @@
 <div class="modal dg-settings" id="profileModal">
   <div class="settings-card">
     <div class="sc-head">
-      <button class="modal-close sc-close" id="profileClose">
+      <button class="modal-close sc-close" id="profileClose" aria-label="Закрыть">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
       </button>
       <div class="sc-user">
-        <div class="avatar sc-avatar" id="meAvaPanel">?</div>
-        <div class="sc-user-info">
-          <div class="sc-name" id="scName">…</div>
-          <div class="sc-login" id="scLogin">@…</div>
+        <div class="sc-ava-wrap">
+          <div class="avatar sc-avatar" id="meAvaPanel">?</div>
+          <span class="sc-online" id="scOnline"></span>
         </div>
+        <div class="sc-name" id="scName">…</div>
+        <div class="sc-login" id="scLogin">@…</div>
       </div>
     </div>
 
@@ -216,12 +217,19 @@
         <span class="sc-row-txt"><b>Настройки</b><small>Тема и звук уведомлений</small></span>
         <span class="sc-arrow">›</span>
       </button>
+      <button class="sc-row" data-sc="friends">
+        <span class="sc-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>
+        <span class="sc-row-txt"><b>Друзья</b><small>Список друзей и заявки</small></span>
+        <span class="sc-arrow">›</span>
+      </button>
       <button class="sc-row" data-sc="about">
         <span class="sc-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg></span>
         <span class="sc-row-txt"><b>О приложении</b><small>Darkgram Messenger</small></span>
         <span class="sc-arrow">›</span>
       </button>
     </nav>
+
+    <div class="sc-body"></div>
 
     <div class="sc-panels">
       <!-- Профиль -->
@@ -301,6 +309,13 @@
         </div>
       </section>
 
+      <!-- Друзья -->
+      <section class="sc-panel" data-sc-panel="friends">
+        <div class="sc-back" data-sc-back>‹ Назад</div>
+        <h4>Друзья</h4>
+        <div class="sc-friends" id="scFriends"></div>
+      </section>
+
       <!-- О приложении -->
       <section class="sc-panel" data-sc-panel="about">
         <div class="sc-back" data-sc-back>‹ Назад</div>
@@ -316,7 +331,7 @@
     <div class="sc-footer">
       <button class="sc-logout" id="logoutBtn">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>
-        Выйти из аккаунта
+        <span>Выйти из аккаунта</span>
       </button>
     </div>
   </div>
@@ -347,7 +362,7 @@
     });
   }
 </script>
-<script src="/app.js?v=26"></script>
+<script src="/app.js?v=27"></script>
 <script src="/features/emoji.js?v=3"></script>
 <script src="/features/pwa.js?v=1"></script>
 <script src="/features/voice.js?v=7"></script>

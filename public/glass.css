@@ -431,8 +431,14 @@ body::before{
   backdrop-filter: blur(34px) saturate(180%);
   -webkit-backdrop-filter: blur(34px) saturate(180%);
 }
-.sc-ico{ background: rgba(255,255,255,.07); }
-.sc-row:hover{ background: rgba(255,255,255,.06); }
+/* Шапка-градиент не должна «замыливаться» стеклом карточки */
+.dg-settings .sc-head{
+  background: linear-gradient(160deg, #5b21b6 0%, #7c3aed 42%, #a2389a 100%);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.sc-ico{ background: rgba(255,255,255,.06); }
+.sc-row:hover{ background: rgba(124,58,237,.18); }
 .modal-close{ border-radius: 50%; transition: background .18s var(--ios-ease), color .18s var(--ios-ease); }
 .modal-close:hover{ background: rgba(255, 255, 255, .08); }
 
