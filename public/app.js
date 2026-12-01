@@ -213,6 +213,15 @@ socket.on('connect',()=>console.log('[Darkgram] связь с сервером �
 function enter(r){
   me=r.me;
   token=r.token; localStorage.setItem(TOKEN_KEY,token);
+  /* Доступ для доп. модулей (E2EE и др.) */
+  try{
+    window.__dgStore=store;
+    Object.defineProperty(window,'__dgActive',{get:()=>active,configurable:true});
+    window.dgRenderMessages=renderMessages;
+    window.dgFindChat=findChat;
+    window.__dgMe=()=>me;
+    document.dispatchEvent(new CustomEvent('darkgram:logged-in',{detail:{me:me}}));
+  }catch(e){}
   $('#auth').style.display='none'; $('#app').classList.add('active');
   $('#meName').textContent=me.name;
   $('#meUser').textContent='@'+me.username;
@@ -497,6 +506,10 @@ function openChat(username,scrollId){
   }
   const c=findChat(username); if(c)c.unread=0;
   renderChats(); renderHeader(); updateComposer(); $('#typing').textContent='';
+  /* Расшифровка уже загруженной истории (E2EE) */
+  if(window.DG && typeof window.DG.decryptAll==='function'){
+    try{ window.DG.decryptAll(); }catch(e){}
+  }
   try{ loadPinned(username); }catch(e){}
   try{ if(!pinnedCache[username]) pinnedCache[username]=[]; renderPinnedBar(); }catch(e){}
   if(username===BROADCAST){
@@ -829,6 +842,18 @@ function extractMentions(text){
   while((m=rx.exec(String(text||'')))) out.push(m[1].toLowerCase());
   return Array.from(new Set(out)).slice(0,20);
 }
+/* Шифрование уводим в E2EE-слой (features/e2ee.js), если он есть */
+async function sendPrivateMessage(payload, cb){
+  const target = payload && payload.to;
+  if(window.DG && typeof window.DG.encryptFor === 'function' && payload && payload.text && !payload.img && !payload.file && !payload.voice){
+    const enc = await window.DG.encryptFor(target, payload.text).catch(()=>null);
+    if(enc){
+      socket.emit('private message', Object.assign({}, payload, {text:'', enc}), cb);
+      return;
+    }
+  }
+  socket.emit('private message', payload, cb);
+}
 function sendMsg(){
   const text=$('#msgInput').value.trim(); if(!text||!active)return;
   const isBc=active===BROADCAST;
@@ -836,7 +861,7 @@ function sendMsg(){
     socket.emit('broadcast message',{text},(res)=>{ if(res&&!res.ok)dgAlert(res.error||'Ошибка отправки'); });
   } else {
     const mentions=extractMentions(text);
-    socket.emit('private message',{to:active,text,mentions,replyId:replyTo?(replyTo._id||replyTo.id):null},(res)=>{
+    sendPrivateMessage({to:active,text,mentions,replyId:replyTo?(replyTo._id||replyTo.id):null},(res)=>{
       if(res&&!res.ok)dgAlert(res.error||'Ошибка отправки'); });
   }
   $('#msgInput').value=''; replyTo=null; updateReplyBar(); stopTyping();
@@ -1506,6 +1531,10 @@ socket.on('private message',(msg)=>{
   if(!store[other])store[other]=[];
   if(store[other].some(x=>x._id===msg._id))return;
   store[other].push(msg);
+  /* E2EE: расшифровываем зашифрованные сообщения */
+  if(msg.enc && window.DG && typeof window.DG.decryptMessage==='function'){
+    window.DG.decryptMessage(msg).then(()=>{ if(active===other)renderMessages(); }).catch(()=>{});
+  }
   if(active===other){
     renderMessages();
     if(msg.chatId==='broadcast'&&msg.from!==me.username)socket.emit('open broadcast');

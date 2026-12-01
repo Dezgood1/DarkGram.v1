@@ -233,6 +233,8 @@ function msgOut(doc) {
     o.voice = doc.voice;
     if (doc.voiceDur != null) o.voiceDur = doc.voiceDur;
   }
+  /* E2EE: сервер передаёт шифротекст как есть, не пытаясь его читать */
+  if (doc.enc && typeof doc.enc === 'object' && doc.enc.ct && doc.enc.iv) o.enc = doc.enc;
   return o;
 }
 
@@ -619,7 +621,9 @@ io.on('connection', (socket) => {
       if (!friend) return cb && cb({ ok: false, error: 'Пользователь не найден' });
 
       text = String(text || '').trim();
-      if (!text && !img && !voice) return cb && cb({ ok: false, error: 'Пустое сообщение' });
+      /* E2EE: шифротекст сам по себе — это контент, пустым сообщение не считается */
+      const hasEnc = !!(data && data.enc && typeof data.enc === 'object' && data.enc.ct && data.enc.iv);
+      if (!text && !img && !voice && !hasEnc) return cb && cb({ ok: false, error: 'Пустое сообщение' });
       if (text.length > 4000) return cb && cb({ ok: false, error: 'Слишком длинное сообщение' });
 
       // Реплай: подтягиваем оригинал из этого же чата
@@ -647,6 +651,10 @@ io.on('connection', (socket) => {
       if (data.file) { doc.file = String(data.file); if (data.fileName) doc.fileName = String(data.fileName).slice(0,200); if (data.fileSize) doc.fileSize = Number(data.fileSize)||0; }
       if (data.mentions && Array.isArray(data.mentions)) doc.mentions = data.mentions.slice(0,20);
       if (voice) { doc.voice = voice; if (voiceDur != null) doc.voiceDur = voiceDur; }
+      /* E2EE: сохраняем шифротекст как есть — сервер его не читает */
+      if (data.enc && typeof data.enc === 'object' && data.enc.ct && data.enc.iv && String(data.enc.ct).length < 20000) {
+        doc.enc = { v: Number(data.enc.v) || 1, iv: String(data.enc.iv), ct: String(data.enc.ct) };
+      }
       const ins = await db.collection('messages').insertOne(doc);
       doc._id = ins.insertedId;
 
@@ -1593,6 +1601,38 @@ try {
 } catch (e) {
   console.error('Не удалось подключить server-features/extra.js:', e.message);
 }
+
+/* ---------- E2EE: обмен публичными ключами (приватные не покидают браузер) ---------- */
+/* ---------- Ресурсы сохраняем в users.e2eePub. Сервер не может расшифровать переписку. */
+io.on('connection', (socket) => {
+  socket.on('e2ee publish', async ({ pub, for: forUser }, cb) => {
+    try {
+      const me = await userByToken(socket.data.token);
+      if (!me) return cb && cb({ ok: false, error: 'Сначала войдите' });
+      const key = String(pub || '');
+      // raw P-256 public key в base64 — ровно 88 символов
+      if (!/^[A-Za-z0-9+/]{80,120}={0,2}$/.test(key)) return cb && cb({ ok: false, error: 'Неверный ключ' });
+      await db.collection('users').updateOne({ _id: me._id }, { $set: { e2eePub: key, e2eeAt: new Date() } });
+      cb && cb({ ok: true });
+    } catch (e) {
+      cb && cb({ ok: false, error: 'Не удалось сохранить ключ' });
+    }
+  });
+
+  socket.on('e2ee get key', async ({ username }, cb) => {
+    try {
+      const me = await userByToken(socket.data.token);
+      if (!me) return cb && cb({ ok: false, error: 'Сначала войдите' });
+      const u = normalizeUsername(username);
+      if (!u) return cb && cb({ ok: false, error: 'Нет пользователя' });
+      const target = await db.collection('users').findOne({ username: u }, { projection: { e2eePub: 1 } });
+      if (!target || !target.e2eePub) return cb && cb({ ok: false, error: 'У пользователя нет ключа' });
+      cb && cb({ ok: true, pub: target.e2eePub });
+    } catch (e) {
+      cb && cb({ ok: false, error: 'Не удалось получить ключ' });
+    }
+  });
+});
 
 const SELF_URL = 'https://darkgram-v1.onrender.com';
 setInterval(() => {
