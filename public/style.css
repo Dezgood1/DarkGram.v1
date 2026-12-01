@@ -311,11 +311,13 @@ button, .chat-item, .user-item, .icon-btn{ touch-action:manipulation; -webkit-ta
 .react-picker button{width:36px;height:36px;border-radius:10px;font-size:20px;line-height:1}
 .react-picker button:hover{background:rgba(255,255,255,.12);transform:scale(1.1)}
 .mention{color:#7dd3fc;font-weight:600;background:rgba(56,189,248,.12);border-radius:4px;padding:0 2px}
-.pinned-bar{display:none;align-items:center;gap:8px;margin:8px 14px 0;padding:7px 11px;
-  background:rgba(139,92,246,.14);border:1px solid rgba(139,92,246,.3);border-radius:10px;
-  font-size:12.5px;color:var(--text);cursor:pointer}
+/* Закреплённое сообщение — строкой под статусом (под аватаркой в шапке) */
+.pinned-bar{display:none;align-items:center;gap:5px;margin-top:3px;
+  font-size:11.5px;color:var(--accent-2);cursor:pointer;line-height:1.25;
+  min-width:0;max-width:100%}
 .pinned-bar.active{display:flex}
-.pinned-bar .pb-txt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pinned-bar .pb-txt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.95}
+.pinned-bar:hover .pb-txt{text-decoration:underline}
 .pinned-bar svg{flex-shrink:0;color:var(--accent-2)}
 
 /* Жалобы в админке */

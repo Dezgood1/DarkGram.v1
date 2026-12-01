@@ -611,7 +611,7 @@ function renderMessages(scrollToId){
     }));
     if(!isBc){
       acts.appendChild(actionBtn(m.pinned?'Открепить':'Закрепить','<path d="M12 17v5"/><path d="M9 10.8V4h6v6.8l3 3.2H6z"/>',()=>{
-        socket.emit('pin message',{id:m._id,pinned:!m.pinned},(r)=>{ if(r&&!r.ok)dgAlert(r.error); });
+        togglePin(m);
       }));
     }
     col.appendChild(acts);
@@ -778,17 +778,35 @@ function loadPinned(chat){
     }
   });
 }
+/* Закрепить/открепить: мгновенно правим локальную плашку, потом сверяемся с сервером */
+function togglePin(m){
+  if(!m) return;
+  const willPin=!m.pinned;
+  m.pinned=willPin;
+  const chat=m.chatId||active;
+  if(!pinnedCache[chat]) pinnedCache[chat]=[];
+  const id=String(m._id);
+  pinnedCache[chat]=pinnedCache[chat].filter(x=>String(x.id)!==id);
+  if(willPin){
+    pinnedCache[chat].unshift({id:id,from:m.from,text:m.text||'',img:m.img||null,at:m.at});
+  }
+  if(active===chat){ renderPinnedBar(); renderMessages(); }
+  socket.emit('pin message',{id:m._id,pinned:willPin},(r)=>{
+    if(r&&!r.ok){ m.pinned=!willPin; dgAlert(r.error||'Не удалось закрепить'); }
+    if(active) loadPinned(active);
+  });
+}
 function renderPinnedBar(){
   const bar=$('#pinnedBar'), txt=$('#pinnedText');
   if(!bar||!txt) return;
   const list=pinnedCache[active]||[];
-  if(!list.length){ bar.classList.remove('active'); return; }
+  if(!list.length){ bar.classList.remove('active'); txt.textContent=''; return; }
   bar.classList.add('active');
   const p=list[0];
   const who=p.from===me.username?'Вы':whoIs(p.from);
   const snip=p.text?p.text:(p.img?'🖼 Картинка':'Файл');
-  txt.textContent=who+': '+snip;
-  bar.onclick=()=>jumpTo(p.id);
+  txt.textContent=who+': '+snip+'   ·   сообщений: '+list.length;
+  bar.onclick=()=>{ if(active) jumpTo(p.id); };
 }
 
 /* ---------- Упоминания @username ---------- */
@@ -899,14 +917,16 @@ socket.on('message reaction',({id,reactions})=>{
   }
   if(touched && (store[active]||[]).some(x=>x._id===id)) renderMessages();
 });
-/* Закрепление: обновляем флаг и верхнюю плашку */
+/* Закрепление: обновляем флаг и плашку под аватаркой (мгновенно, без лишнего запроса) */
 socket.on('message pinned',({id,pinned})=>{
+  let found=null;
   for(const k in store){
     const m=(store[k]||[]).find(x=>x._id===id);
-    if(m){ m.pinned=!!pinned; break; }
+    if(m){ m.pinned=!!pinned; found=m; break; }
   }
   if(active) loadPinned(active);
   if((store[active]||[]).some(x=>x._id===id)) renderMessages();
+  else if(active) renderPinnedBar();
 });
 socket.on('read chat',({by})=>{
   if(by===active&&store[active]){ let changed=false;
@@ -1471,7 +1491,7 @@ function renderMessages(scrollToId){
     }));
     if(!isBc){
       acts.appendChild(actionBtn(m.pinned?'Открепить':'Закрепить','<path d="M12 17v5"/><path d="M9 10.8V4h6v6.8l3 3.2H6z"/>',()=>{
-        socket.emit('pin message',{id:m._id,pinned:!m.pinned},(r)=>{ if(r&&!r.ok)dgAlert(r.error); });
+        togglePin(m);
       }));
     }
     if(!mine){

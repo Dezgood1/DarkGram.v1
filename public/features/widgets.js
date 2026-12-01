@@ -400,29 +400,15 @@
     return out;
   }
   function enhanceReactions(box, msgs){
-    const st8 = appState();
+    /* Чипы реакций рисует сам app.js (.chips/.chip) в обоих рендерерах.
+       Виджет больше НЕ добавляет свои (.dg-reacts) — иначе получается дубль.
+       Здесь только убираем старые чипы виджета, если они остались после
+       предыдущей версии кода (кэш/старая вкладка). */
     $$('.row', box).forEach(row => {
       const bub = row.querySelector('.bubble');
       if(!bub) return;
-      const m = msgs.find(x => String(x._id) === String(row.dataset.id));
-      if(!m) return;
       const old = bub.querySelector('.dg-reacts');
-      /* app.js уже рисует чипы реакций сам (.chips/.chip) — не дублируем их */
       if(old) old.remove();
-      if(bub.querySelector('.chips')) return;
-      const reacts = normalizeReacts(m.reactions || m.reacts || null);
-      if(!reacts.length) return;
-      const wrap = document.createElement('div');
-      wrap.className = 'dg-reacts';
-      bub.appendChild(wrap);
-      reacts.forEach(({ emo, users }) => {
-        const mine = st8.me && users.indexOf(st8.me.username) >= 0;
-        const chip = document.createElement('span');
-        chip.className = 'dg-react-chip' + (mine ? ' mine' : '');
-        chip.textContent = emo + (users.length ? ' ' + users.length : '');
-        chip.addEventListener('click', (e) => { e.stopPropagation(); sendReaction(m, emo); });
-        wrap.appendChild(chip);
-      });
     });
   }
   function sendReaction(msg, emo){
