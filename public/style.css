@@ -170,11 +170,14 @@ form{display:none}form.active{display:block}
   .input{font-size:16px}
 
   /* Список чатов и чат — по очереди, а не рядом */
-  #app.active{flex-direction:column}
-  #sidebar{width:100%;flex:1;min-height:0;border-right:none}
-  #chatArea{display:none;flex:1;min-width:0;min-height:0}
+  #app.active{position:fixed;inset:0;height:auto;display:flex;flex-direction:column}
+  #sidebar{width:100%;flex:1 1 0;min-height:0;border-right:none;overflow:hidden}
+  #chatArea{display:none;flex:1 1 0;min-width:0;min-height:0;overflow:hidden}
   #app.mobile-chat-open #sidebar{display:none}
   #app.mobile-chat-open #chatArea{display:flex}
+
+  /* Внутри открытого чата — три ряда: шапка, лента, ввод */
+  #chatWrap{flex:1 1 0;min-height:0;overflow:hidden}
 
   /* Кнопка «назад» видна только в открытом чате на телефоне */
   .mobile-back{display:none}
@@ -186,7 +189,7 @@ form{display:none}form.active{display:block}
   .icon-btn{width:40px;height:40px}
 
   /* Сообщения читаются на всю ширину */
-  #messages{padding:12px 10px;overscroll-behavior:contain}
+  #messages{flex:1 1 0;min-height:0;padding:12px 10px;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
   .col{max-width:86%}
   .bubble{font-size:15px}
   .bubble img{max-width:210px;max-height:210px}
