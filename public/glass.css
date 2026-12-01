@@ -437,10 +437,35 @@ body::before{
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
-/* Есть баннер — убираем градиент, чтобы картинка была видна */
+/* Есть баннер — убираем градиент и даём картинке слой, чтобы она была видна */
 .dg-settings .sc-head.has-banner{
   background: #121019;
 }
+.dg-settings .sc-head .sc-head-banner{
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  display: none;
+  overflow: hidden;
+  pointer-events: none;
+}
+.dg-settings .sc-head .sc-head-banner.has-banner{ display: block; }
+.dg-settings .sc-head .sc-head-banner img{
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  opacity: 0;
+  transition: opacity .25s var(--ios-ease, ease);
+}
+.dg-settings .sc-head .sc-head-banner.loaded img{ opacity: 1; }
+.dg-settings .sc-head .sc-head-banner.has-banner::after{
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(13,11,20,.10) 0%, rgba(13,11,20,.45) 68%, rgba(13,11,20,.78) 100%);
+}
+.dg-settings .sc-head .sc-user{ position: relative; z-index: 2; }
 .sc-ico{ background: rgba(255,255,255,.06); }
 .sc-row:hover{ background: rgba(124,58,237,.18); }
 .modal-close{ border-radius: 50%; transition: background .18s var(--ios-ease), color .18s var(--ios-ease); }
