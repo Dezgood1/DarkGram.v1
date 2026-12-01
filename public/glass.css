@@ -437,6 +437,10 @@ body::before{
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
+/* Есть баннер — убираем градиент, чтобы картинка была видна */
+.dg-settings .sc-head.has-banner{
+  background: #121019;
+}
 .sc-ico{ background: rgba(255,255,255,.06); }
 .sc-row:hover{ background: rgba(124,58,237,.18); }
 .modal-close{ border-radius: 50%; transition: background .18s var(--ios-ease), color .18s var(--ios-ease); }

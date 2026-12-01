@@ -249,6 +249,8 @@ form{display:none}form.active{display:block}
 .sc-head{position:relative;padding:14px 14px 18px;flex-shrink:0;
   background:linear-gradient(160deg,#5b21b6 0%,#7c3aed 42%,#a2389a 100%);
   border-radius:12px 12px 0 0;overflow:hidden}
+/* Баннер за аватаром и ником перекрывает градиент, поэтому картинка видна */
+.sc-head.has-banner{background:#121019}
 .sc-head::after{content:"";position:absolute;inset:0;pointer-events:none;
   background:radial-gradient(130% 90% at 88% -10%,rgba(255,255,255,.24),transparent 62%)}
 /* Баннер профиля в шапке панели настроек */
