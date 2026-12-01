@@ -1266,11 +1266,20 @@ function paintSettingsHeader(){
   /* Баннер в шапке панели настроек: тот же, что в карточке профиля */
   const head=$('#scHead'), headBan=$('#scHeadBanner');
   if(headBan){
-    headBan.innerHTML='';
     const has=!!me.banner;
+    const want=has?me.banner:'';
+    const have=headBan.querySelector('img');
     if(has){
-      const im=document.createElement('img'); im.src=me.banner; im.alt='';
-      headBan.appendChild(im);
+      if(!have || have.getAttribute('data-src')!==want){
+        headBan.innerHTML='';
+        const im=document.createElement('img');
+        im.setAttribute('data-src',want);
+        im.onload=()=>{ headBan.classList.add('loaded'); };
+        im.src=want; im.alt='';
+        headBan.appendChild(im);
+      }
+    } else if(have){
+      headBan.innerHTML='';
     }
     headBan.classList.toggle('has-banner',has);
     if(head) head.classList.toggle('has-banner',has);

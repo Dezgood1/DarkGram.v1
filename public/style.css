@@ -251,20 +251,23 @@ form{display:none}form.active{display:block}
   border-radius:12px 12px 0 0;overflow:hidden}
 /* Баннер за аватаром и ником перекрывает градиент, поэтому картинка видна */
 .sc-head.has-banner{background:#121019}
+.sc-head .sc-head-banner{position:absolute;inset:0;z-index:0;display:none;overflow:hidden;pointer-events:none}
+.sc-head .sc-head-banner.has-banner{display:block}
+.sc-head .sc-head-banner img{width:100%;height:100%;object-fit:cover;display:block;
+  opacity:0;transition:opacity .25s var(--ios-ease)}
+.sc-head .sc-head-banner.loaded img{opacity:1}
+/* затемнение под текстом поверх картинки */
+.sc-head .sc-head-banner.has-banner::after{content:"";position:absolute;inset:0;
+  background:linear-gradient(180deg,rgba(13,11,20,.12) 0%,rgba(13,11,20,.5) 70%,rgba(13,11,20,.78) 100%)}
 .sc-head::after{content:"";position:absolute;inset:0;pointer-events:none;
   background:radial-gradient(130% 90% at 88% -10%,rgba(255,255,255,.24),transparent 62%)}
-/* Баннер профиля в шапке панели настроек */
-.sc-head-banner{display:none;position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0}
-.sc-head-banner.has-banner{display:block}
-.sc-head-banner img{width:100%;height:100%;object-fit:cover;display:block}
-.sc-head-banner.has-banner::after{content:"";position:absolute;inset:0;
-  background:linear-gradient(180deg,rgba(13,11,20,.12) 0%,rgba(13,11,20,.5) 70%,rgba(13,11,20,.78) 100%)}
 .sc-head.has-banner::after{display:none}
 .sc-head.has-banner .sc-user{text-shadow:0 1px 8px rgba(0,0,0,.7)}
 .sc-head .modal-close,.sc-close{top:10px;right:10px;width:26px;height:26px;color:#fff;opacity:.7;z-index:3;
   display:flex;align-items:center;justify-content:center}
 .sc-head .modal-close:hover,.sc-close:hover{background:rgba(255,255,255,.15);color:#fff;opacity:1}
 .sc-user{display:flex;flex-direction:column;align-items:flex-start;gap:9px;position:relative;z-index:2}
+.sc-head .sc-label{position:relative;z-index:2}
 .sc-ava-wrap{position:relative;padding-top:2px}
 .sc-avatar{width:38px;height:38px;font-size:15px;border:2px solid rgba(255,255,255,.9);
   box-shadow:0 4px 14px rgba(0,0,0,.35)}
