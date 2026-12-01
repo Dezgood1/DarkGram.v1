@@ -113,42 +113,10 @@
     origEmit(ev,obj,(res)=>{
       if(res && res.ok===false){
         toast(res.error||'Не удалось отправить голосовое');
-        return;
       }
-      /* Локально показываем сразу, не дожидаясь эха от сервера —
-         иначе на медленной сети кажется, что сообщение «потерялось». */
-      try{
-        const key = (chat===BROADCAST) ? BROADCAST : chat;
-        if(typeof store!=='undefined' && typeof active!=='undefined'){
-          if(!store[key]) store[key]=[];
-          const meName = (typeof me!=='undefined' && me && me.username) ? me.username : null;
-          const echo = {
-            _id:'tmp-'+Date.now()+'-'+Math.random().toString(36).slice(2),
-            chatId: key,
-            from: meName,
-            to: (chat===BROADCAST?null:chat),
-            text: MARKER, img:null, reply:null,
-            read:false, edited:false,
-            at:new Date(),
-            voice:src, voiceDur:obj.voiceDur,
-          };
-          store[key].push(echo);
-          if(typeof renderMessages==='function' && key===active) renderMessages();
-          if(typeof loadChats==='function') loadChats();
-          /* Убираем локальную копию, когда сервер пришлёт настоящее сообщение —
-             иначе в ленте будет дубль (временное + серверное). */
-          setTimeout(()=>{
-            try{
-              const arr=store[key]; if(!arr)return;
-              const i=arr.findIndex(x=>x && x._id===echo._id);
-              if(i>=0 && arr.some(x=>x && x.voice===src && x._id!==echo._id)){
-                arr.splice(i,1);
-                if(key===active && typeof renderMessages==='function') renderMessages();
-              }
-            }catch(e){}
-          }, 4000);
-        }
-      }catch(e){}
+      /* Ничего локально не вставляем: сервер присылает сообщение обратно
+         через 'private message', и app.js сам добавляет его в store.
+         Раньше здесь был «оптимистичный» echo — из-за него был дубль. */
     });
     /* как в основном коде: после отправки сбрасываем полосу ответа */
     try{ if(typeof replyTo!=='undefined') replyTo=null; if(typeof updateReplyBar==='function')updateReplyBar(); }catch(e){}
