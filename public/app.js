@@ -1082,6 +1082,36 @@ $('#delBtn').onclick=async()=>{
 
 /* ---------- Профиль ---------- */
 function camSvg(){ return '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3"/></svg>'; }
+/* Панель настроек: навигация между разделами и карточка юзера в шапке */
+function openSettingsPanel(){
+  const panels=$('#profileModal .sc-panels');
+  if(panels){ panels.classList.remove('open'); panels.querySelectorAll('.sc-panel').forEach(p=>p.classList.remove('active')); }
+}
+function showSettingsPanel(key){
+  const panels=$('#profileModal .sc-panels');
+  if(!panels) return;
+  panels.querySelectorAll('.sc-panel').forEach(p=>p.classList.toggle('active',p.dataset.scPanel===key));
+  panels.classList.add('open');
+  panels.scrollTop=0;
+}
+function paintSettingsHeader(){
+  if(!me) return;
+  const nameEl=$('#scName'), lg=$('#scLogin'), box=$('#meAvaPanel');
+  if(nameEl) nameEl.innerHTML=nameHtml(me,me.name);
+  if(lg) lg.textContent='@'+me.username;
+  if(box){ box.className='avatar sc-avatar'; setAvatar(box,me); }
+}
+(function wireSettingsPanel(){
+  const nav=$('#scMenu');
+  if(nav) nav.addEventListener('click',(e)=>{
+    const row=e.target.closest('.sc-row'); if(!row) return;
+    showSettingsPanel(row.dataset.sc);
+  });
+  const modal=$('#profileModal');
+  if(modal) modal.addEventListener('click',(e)=>{
+    if(e.target.closest('[data-sc-back]')){ openSettingsPanel(); return; }
+  });
+})();
 $('#profileBtn').onclick=()=>{
   if(!me)return;
   $('#profName').value=me.name; $('#profBio').value=me.bio||'';
@@ -1089,6 +1119,8 @@ $('#profileBtn').onclick=()=>{
   try{ paintFramePicker(); }catch(e){}
   paintAvatarEdit();
   refreshSecurityPanel();
+  try{ paintSettingsHeader(); }catch(e){}
+  openSettingsPanel();
   $('#profileModal').classList.add('active');
 };
 
@@ -1247,7 +1279,7 @@ function paintFramePicker(){
     box.appendChild(b);
   }
 }
-$('#profileClose').onclick=()=>$('#profileModal').classList.remove('active');
+$('#profileClose').onclick=()=>{ openSettingsPanel(); $('#profileModal').classList.remove('active'); };
 $('#profileSave').onclick=()=>{
   socket.emit('profile update',{name:$('#profName').value,bio:$('#profBio').value,frame:me.frame||''},(res)=>{
     if(res&&res.ok){ $('#profileModal').classList.remove('active'); return; }

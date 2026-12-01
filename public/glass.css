@@ -418,6 +418,21 @@ body::before{
   backdrop-filter: blur(34px) saturate(180%);
   -webkit-backdrop-filter: blur(34px) saturate(180%);
 }
+/* Панель настроек в стекле */
+.dg-settings .settings-card{
+  background: var(--glass-bg-strong);
+  border: 1px solid var(--glass-stroke-hi);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, .55), var(--glass-inner);
+  backdrop-filter: blur(34px) saturate(180%);
+  -webkit-backdrop-filter: blur(34px) saturate(180%);
+}
+.dg-settings .sc-panels{
+  background: var(--glass-bg-strong);
+  backdrop-filter: blur(34px) saturate(180%);
+  -webkit-backdrop-filter: blur(34px) saturate(180%);
+}
+.sc-ico{ background: rgba(255,255,255,.07); }
+.sc-row:hover{ background: rgba(255,255,255,.06); }
 .modal-close{ border-radius: 50%; transition: background .18s var(--ios-ease), color .18s var(--ios-ease); }
 .modal-close:hover{ background: rgba(255, 255, 255, .08); }
 
