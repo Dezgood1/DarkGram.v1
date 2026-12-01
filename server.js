@@ -195,9 +195,22 @@ function broadcastProfile(u) {
   if (u) io.emit('profile updated', publicUser(u));
 }
 
+// Голосовые: общий санитайзер (объявлен до msgOut, чтобы не было TDZ)
+const VOICE_MAX_B64 = 1200000;
+function sanitizeVoice(v) {
+  if (typeof v !== 'string') return null;
+  if (v.indexOf('/uploads/voice/') === 0 && v.indexOf('..') === -1 && v.length < 200) return v;
+  if (v.indexOf('data:audio/') === 0 && v.length <= VOICE_MAX_B64) return v;
+  return null;
+}
+function clampVoiceDur(d) {
+  const n = Number(d);
+  return n > 0 && n < 3600 ? Math.round(n) : null;
+}
+
 // Приводим документ сообщения из базы к формату фронта
 function msgOut(doc) {
-  return {
+  const o = {
     _id: String(doc._id),
     chatId: doc.chatId,
     from: doc.from,
@@ -209,6 +222,13 @@ function msgOut(doc) {
     edited: !!doc.edited,
     at: doc.createdAt,
   };
+  /* Голосовые: без этих двух полей клиент не может воспроизвести
+     запись — пузырь приходит с маркером, но без источника. */
+  if (typeof doc.voice === 'string' && doc.voice) {
+    o.voice = doc.voice;
+    if (doc.voiceDur != null) o.voiceDur = doc.voiceDur;
+  }
+  return o;
 }
 
 // Зарегистрировать сокет за пользователем
@@ -543,7 +563,11 @@ io.on('connection', (socket) => {
   });
 
   // ---------- Личное сообщение ----------
-  socket.on('private message', async ({ to, text, img, replyId }, cb) => {
+  socket.on('private message', async (data, cb) => {
+    let { to, text, img, replyId } = data || {};
+    const voice = data ? sanitizeVoice(data.voice) : null;
+    const voiceDur = data ? clampVoiceDur(data.voiceDur) : null;
+    if (voice && !text) text = data.text || '';
     try {
       const me = await userByToken(socket.data.token);
       if (!me) return cb && cb({ ok: false, error: 'Сначала войдите' });
@@ -557,7 +581,7 @@ io.on('connection', (socket) => {
       if (!friend) return cb && cb({ ok: false, error: 'Пользователь не найден' });
 
       text = String(text || '').trim();
-      if (!text && !img) return cb && cb({ ok: false, error: 'Пустое сообщение' });
+      if (!text && !img && !voice) return cb && cb({ ok: false, error: 'Пустое сообщение' });
       if (text.length > 4000) return cb && cb({ ok: false, error: 'Слишком длинное сообщение' });
 
       // Реплай: подтягиваем оригинал из этого же чата
@@ -582,6 +606,7 @@ io.on('connection', (socket) => {
         edited: false,
         createdAt: new Date(),
       };
+      if (voice) { doc.voice = voice; if (voiceDur != null) doc.voiceDur = voiceDur; }
       const ins = await db.collection('messages').insertOne(doc);
       doc._id = ins.insertedId;
 
@@ -595,14 +620,17 @@ io.on('connection', (socket) => {
   });
 
   // ---------- Объявление всем (только root) ----------
-  socket.on('broadcast message', async ({ text, img }, cb) => {
+  socket.on('broadcast message', async (data, cb) => {
+    let { text, img } = data || {};
+    const voice = data ? sanitizeVoice(data.voice) : null;
+    const voiceDur = data ? clampVoiceDur(data.voiceDur) : null;
     try {
       const me = await userByToken(socket.data.token);
       if (!me) return cb && cb({ ok: false, error: 'Сначала войдите' });
       if (me.role !== 'root') return cb && cb({ ok: false, error: 'Только для администраторов' });
 
       text = String(text || '').trim();
-      if (!text && !img) return cb && cb({ ok: false, error: 'Пустое сообщение' });
+      if (!text && !img && !voice) return cb && cb({ ok: false, error: 'Пустое сообщение' });
       if (text.length > 4000) return cb && cb({ ok: false, error: 'Слишком длинное объявление' });
 
       const doc = {
@@ -616,6 +644,7 @@ io.on('connection', (socket) => {
         edited: false,
         createdAt: new Date(),
       };
+      if (voice) { doc.voice = voice; if (voiceDur != null) doc.voiceDur = voiceDur; }
       const ins = await db.collection('messages').insertOne(doc);
       doc._id = ins.insertedId;
       io.emit('private message', msgOut(doc));
@@ -1027,7 +1056,9 @@ start();
           if(!mm && me.role!=='root') return cb && cb({ ok:false, error:'Вы не участник группы' });
           const text = String(data.text||'').trim();
           const img = data.img || null;
-          if(!text && !img) return cb && cb({ ok:false, error:'Пустое сообщение' });
+          const voice = sanitizeVoice(data.voice);
+          const voiceDur = clampVoiceDur(data.voiceDur);
+          if(!text && !img && !voice) return cb && cb({ ok:false, error:'Пустое сообщение' });
           if(text.length>4000) return cb && cb({ ok:false, error:'Слишком длинное сообщение' });
           let reply = null;
           if(data.replyId){
@@ -1038,6 +1069,7 @@ start();
           }
           const doc = { chatId: GP + g._id, from: me.username, to: null, text, img, reply,
             read:false, readBy:[me.username], edited:false, createdAt:new Date() };
+          if (voice) { doc.voice = voice; if (voiceDur != null) doc.voiceDur = voiceDur; }
           const ins = await db.collection('messages').insertOne(doc);
           doc._id = ins.insertedId;
           const out = gmsgOut(doc, me.username);
@@ -1490,6 +1522,25 @@ start();
 
   if(!wrapped) console.log('[unread] emitTo не переопределился — счётчик будет работать только внутри сессии');
 })();
+
+/* ---------- Голосовые: подключение серверного модуля ---------- */
+/* Модуль добавляет POST /upload-audio и удаляет аудио вместе с сообщением.
+   pendingVoice/patchMessages больше не нужны: voice уже пишется прямо в doc. */
+try {
+  const voiceModule = require('./server-features/voice');
+  voiceModule({
+    app,
+    io,
+    getDb: () => db,
+    userByToken,
+    pendingVoice: new Map(),
+    patchMessages: () => {},
+  });
+  console.log('🎙 Модуль голосовых подключён (/upload-audio)');
+} catch (e) {
+  console.error('❌ Не удалось подключить server-features/voice.js:', e.message);
+}
+
 /* ---------- Будильник: не даём серверу засыпать ---------- */
 const SELF_URL = 'https://darkgram-v1.onrender.com';
 setInterval(() => {

@@ -7,3 +7,5 @@ patch-admin.js
 reset-password.js
 *.log
 e2e-voice.js
+dbgout.txt
+dbgerr.txt
