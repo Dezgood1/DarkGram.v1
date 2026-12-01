@@ -99,9 +99,22 @@ function fmtTime(v){ if(!v) return ''; const d=new Date(v); if(isNaN(d.getTime()
   return d.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}); }
 function esc(s){ const d=document.createElement('div'); d.textContent=String(s==null?'':s); return d.innerHTML; }
 function setAvatar(el,u){
+  if(!el)return;
   el.innerHTML='';
-  if(u.avatar){ const img=document.createElement('img'); img.src=u.avatar; el.appendChild(img); }
-  else el.textContent=initial(u.name);
+  if(u&&u.avatar){
+    const img=document.createElement('img');
+    img.alt=u.name||u.username||'';
+    img.loading='lazy';
+    img.decoding='async';
+    img.onerror=function(){
+      /* битая/удалённая картинка — откатываемся на букву, а не на пустой круг */
+      const parent=img.parentNode; if(!parent)return;
+      parent.innerHTML='';
+      parent.textContent=initial((u&&u.name)||(u&&u.username)||'?');
+    };
+    img.src=u.avatar;
+    el.appendChild(img);
+  } else el.textContent=initial((u&&(u.name||u.username))||'?');
 }
 function findChat(u){ return chats.find(c=>c.username===u); }
 function verifiedSvg(size){ return '<svg class="verified" width="'+(size||14)+'" height="'+(size||14)+'" viewBox="0 0 24 24" fill="#38bdf8"><path d="M12 2 9.6 4.4 6.3 4l-.9 3.2L2.6 9l1.4 3-1.4 3 2.8 1.8.9 3.2 3.3-.4L12 22l2.4-2.4 3.3.4.9-3.2 2.8-1.8-1.4-3 1.4-3-2.8-1.8-.9-3.2-3.3.4z"/><path d="m9 12 2 2 4-4" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>'; }
@@ -197,7 +210,14 @@ socket.on('presence',(p)=>{
   const u=adminUsers.find(x=>x.username===p.username); if(u)u.online=p.online;
   renderChats(); renderAdminUsers(); if(active===p.username)renderHeader(); });
 socket.on('profile updated',(u)=>{
-  if(u.username===me.username){ me=Object.assign({},me,u); $('#meName').textContent=me.name; $('#meBadges').innerHTML=badgesFor(me); setAvatar($('#meAva'),me); }
+  if(u.username===me.username){
+    me=Object.assign({},me,u);
+    $('#meName').textContent=me.name;
+    $('#meBadges').innerHTML=badgesFor(me);
+    setAvatar($('#meAva'),me);
+    /* Если открыта модалка профиля — обновляем и большое превью */
+    if($('#profileModal') && $('#profileModal').classList.contains('active')) paintAvatarEdit();
+  }
   const c=findChat(u.username);
   if(c){ Object.assign(c,{name:u.name,avatar:u.avatar,bio:u.bio,verified:u.verified,role:u.role}); renderChats(); if(active===u.username)renderHeader(); }
   const a=adminUsers.find(x=>x.username===u.username);
@@ -628,17 +648,34 @@ $('#avatarEdit').onclick=()=>$('#avatarInput').click();
 $('#avatarInput').addEventListener('change',async()=>{
   const f=$('#avatarInput').files[0]; $('#avatarInput').value='';
   if(!f)return;
+  /* Проверяем файл до отправки: не картинка или слишком большой — не грузим */
+  if(!/^image\//.test(f.type||'')){ dgAlert('Выберите картинку (jpg, png, webp)'); return; }
+  if(f.size>5*1024*1024){ dgAlert('Аватарка больше 5 МБ — выберите файл поменьше'); return; }
+  if(!token){ dgAlert('Сначала войдите'); return; }
+  const ae=$('#avatarEdit');
+  if(ae) ae.style.opacity='.5';
   const fd=new FormData(); fd.append('avatar',f); fd.append('token',token);
-  try{ const r=await fetch('/avatar',{method:'POST',body:fd}); const j=await r.json();
-    if(j.ok){ me.avatar=j.avatar; setAvatar($('#meAva'),me); paintAvatarEdit(); return; }
-    const err=j.error||'Не удалось загрузить аватарку';
+  try{
+    const r=await fetch('/avatar',{method:'POST',body:fd});
+    let j=null; try{ j=await r.json(); }catch(e){}
+    if(r.ok&&j&&j.ok){
+      me.avatar=j.avatar;
+      setAvatar($('#meAva'),me);
+      paintAvatarEdit();
+      /* Собеседники узнают о смене через 'profile updated' от сервера,
+         но список чатов у себя обновим сразу — не ждём эха. */
+      try{ loadChats(); }catch(e){}
+      return;
+    }
+    const err=(j&&j.error)||('Не удалось загрузить аватарку (код '+r.status+')');
     if(/Сначала войдите/i.test(err)||r.status===401){
       token=null; localStorage.removeItem(TOKEN_KEY);
       $('#profileModal').classList.remove('active');
       resetToAuth();
       dgAlert('Сессия истекла — войдите заново','Сессия истекла');
     } else dgAlert(err);
-  }catch(e){ dgAlert('Не удалось загрузить аватарку'); }
+  }catch(e){ dgAlert('Не удалось загрузить аватарку — проверьте соединение'); }
+  finally{ if(ae) ae.style.opacity=''; }
 });
 $('#headerLogout').onclick=async(e)=>{
   e.stopPropagation();
