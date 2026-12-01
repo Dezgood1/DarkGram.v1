@@ -535,7 +535,6 @@ function updateComposer(){
   $('#msgInput').disabled=!!readOnly;
   $('#sendBtn').disabled=!!readOnly;
   $('#attachBtn').style.display=(c&&c.broadcast&&!isRoot())?'none':'flex';
-  const fb=$('#fileBtn'); if(fb) fb.style.display=(c&&c.broadcast&&!isRoot())?'none':'flex';
   $('#msgInput').placeholder=readOnly?'Этот чат только для чтения':
     (c&&c.broadcast?'Объявление для всех пользователей…':'Сообщение…');
 }
@@ -606,8 +605,8 @@ function renderMessages(scrollToId){
         if(await dgConfirm('Удалить сообщение у всех?',{title:'Удаление сообщения',danger:true,okText:'Удалить'}))socket.emit('delete message',{id:m._id},(r)=>{ if(r&&!r.ok)dgAlert(r.error); });
       }));
     }
-    acts.appendChild(actionBtn('Реакция','<path d="M21 11.5a8.4 8.4 0 0 1-8.5 8.3 8.7 8.7 0 0 1-3.9-.9L3 21l2.1-5.4a8.1 8.1 0 0 1-.9-3.7A8.4 8.4 0 0 1 12.5 3a8.4 8.4 0 0 1 8.5 8.5z"/><path d="M8.5 13a3.5 3.5 0 0 0 7 0"/><path d="M9 9h.01M15 9h.01"/>',(e)=>{
-      showReactPicker(m,e.currentTarget);
+    acts.appendChild(actionBtn('Реакция','<path d="M21 11.5a8.4 8.4 0 0 1-8.5 8.3 8.7 8.7 0 0 1-3.9-.9L3 21l2.1-5.4a8.1 8.1 0 0 1-.9-3.7A8.4 8.4 0 0 1 12.5 3a8.4 8.4 0 0 1 8.5 8.5z"/><path d="M8.5 13a3.5 3.5 0 0 0 7 0"/><path d="M9 9h.01M15 9h.01"/>',(e,btn)=>{
+      showReactPicker(m, (e&&e.currentTarget)||btn);
     }));
     if(!isBc){
       acts.appendChild(actionBtn(m.pinned?'Открепить':'Закрепить','<path d="M12 17v5"/><path d="M9 10.8V4h6v6.8l3 3.2H6z"/>',()=>{
@@ -640,7 +639,8 @@ function renderMessages(scrollToId){
 function actionBtn(title,paths,onClick){
   const b=document.createElement('button'); b.className='act-btn'; b.title=title;
   b.innerHTML='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+paths+'</svg>';
-  b.onclick=(e)=>{ e.stopPropagation(); onClick(); };
+  /* Передаём кнопку и событие: некоторым обработчикам (реакции) нужен якорь */
+  b.onclick=(e)=>{ e.stopPropagation(); onClick(e, b); };
   return b;
 }
 function jumpTo(id){
@@ -999,8 +999,37 @@ function compressImage(file){
   });
 }
 
+/* ---------- Прикрепить: одно меню «скрепка» (картинка / файл) ---------- */
+function closeAttachMenu(){
+  const m=$('#attachMenu'), b=$('#attachBtn');
+  if(m) m.classList.remove('open');
+  if(b) b.setAttribute('aria-expanded','false');
+}
+function openAttachMenu(){
+  const m=$('#attachMenu'), b=$('#attachBtn');
+  if(!m||!b) return;
+  const open=m.classList.toggle('open');
+  b.setAttribute('aria-expanded',open?'true':'false');
+}
+(function initAttachMenu(){
+  const b=$('#attachBtn'), m=$('#attachMenu');
+  if(!b||!m) return;
+  b.onclick=(e)=>{ e.stopPropagation(); openAttachMenu(); };
+  m.addEventListener('click',(e)=>{
+    const btn=e.target.closest('[data-attach]');
+    if(!btn) return;
+    e.stopPropagation();
+    closeAttachMenu();
+    if(btn.dataset.attach==='image') $('#fileInput').click();
+    else $('#fileInputAny').click();
+  });
+  document.addEventListener('click',(e)=>{
+    if(!e.target.closest('#attachMenu') && !e.target.closest('#attachBtn')) closeAttachMenu();
+  }, true);
+  document.addEventListener('keydown',(e)=>{ if(e.key==='Escape') closeAttachMenu(); });
+})();
+
 /* ---------- Картинки ---------- */
-$('#attachBtn').onclick=()=>$('#fileInput').click();
 $('#fileInput').addEventListener('change',async()=>{
   const raw=$('#fileInput').files[0]; $('#fileInput').value='';
   if(!raw||!active)return;
@@ -1020,7 +1049,7 @@ $('#fileInput').addEventListener('change',async()=>{
 });
 
 /* ---------- Файлы (любые) ---------- */
-$('#fileBtn').onclick=()=>$('#fileInputAny').click();
+/* Кнопка #fileBtn заменена меню «скрепка» — прямой клик оставлен как запасной путь */
 $('#fileInputAny').addEventListener('change',async()=>{
   const input=$('#fileInputAny');
   const f=input.files[0]; input.value='';
@@ -1028,7 +1057,7 @@ $('#fileInputAny').addEventListener('change',async()=>{
   if(f.size>25*1024*1024){ dgAlert('Файл больше 25 МБ — выберите поменьше'); return; }
   if(!token){ dgAlert('Сначала войдите'); return; }
   const fd=new FormData(); fd.append('file',f); fd.append('token',token);
-  const btn=$('#fileBtn');
+  const btn=$('#attachBtn');
   if(btn) btn.style.opacity='.5';
   try{
     const r=await fetch('/upload-file',{method:'POST',body:fd});
@@ -1486,8 +1515,8 @@ function renderMessages(scrollToId){
         if(await dgConfirm('Удалить сообщение у всех?',{title:'Удаление сообщения',danger:true,okText:'Удалить'}))socket.emit('delete message',{id:m._id},(r)=>{if(r&&!r.ok)dgAlert(r.error);});
       }));
     }
-    acts.appendChild(actionBtn('Реакция','<path d="M21 11.5a8.4 8.4 0 0 1-8.5 8.3 8.7 8.7 0 0 1-3.9-.9L3 21l2.1-5.4a8.1 8.1 0 0 1-.9-3.7A8.4 8.4 0 0 1 12.5 3a8.4 8.4 0 0 1 8.5 8.5z"/><path d="M8.5 13a3.5 3.5 0 0 0 7 0"/><path d="M9 9h.01M15 9h.01"/>',(e)=>{
-      showReactPicker(m,e.currentTarget);
+    acts.appendChild(actionBtn('Реакция','<path d="M21 11.5a8.4 8.4 0 0 1-8.5 8.3 8.7 8.7 0 0 1-3.9-.9L3 21l2.1-5.4a8.1 8.1 0 0 1-.9-3.7A8.4 8.4 0 0 1 12.5 3a8.4 8.4 0 0 1 8.5 8.5z"/><path d="M8.5 13a3.5 3.5 0 0 0 7 0"/><path d="M9 9h.01M15 9h.01"/>',(e,btn)=>{
+      showReactPicker(m, (e&&e.currentTarget)||btn);
     }));
     if(!isBc){
       acts.appendChild(actionBtn(m.pinned?'Открепить':'Закрепить','<path d="M12 17v5"/><path d="M9 10.8V4h6v6.8l3 3.2H6z"/>',()=>{
