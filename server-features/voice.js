@@ -55,6 +55,10 @@ module.exports = function voiceModule({ app, io, getDb, userByToken, pendingVoic
     }
   });
 
+  // Примечание: маршрут /uploads/voice/* с правильным Content-Type
+  // регистрируется в server.js ДО express.static — иначе статика
+  // отдаёт .webm как video/webm и браузер не проигрывает голосовое.
+
   // Ошибка multer из нашего роута — отвечаем JSON, а не HTML-страницей
   app.use((err, req, res, next) => {
     if (req && req.originalUrl && req.originalUrl.indexOf('/upload-audio') === 0) {
@@ -85,6 +89,8 @@ module.exports = function voiceModule({ app, io, getDb, userByToken, pendingVoic
   // и подмешиваем в документ прямо перед insertOne (см. patchMessages).
   // Работает для личных чатов, групп и объявлений, не переписывая их код.
   io.on('connection', (socket) => {
+    /* private message покрывает и группы (to: 'group:<id>') — сервер группы
+       обрабатывает тот же ивент, поэтому voice работает везде. */
     for (const ev of ['private message', 'broadcast message']) {
       const H = grab(socket, ev);
       socket.on(ev, (data, cb) => {
@@ -93,6 +99,11 @@ module.exports = function voiceModule({ app, io, getDb, userByToken, pendingVoic
         try {
           if (patchMessages) patchMessages();
           const u = socket.data && socket.data.username;
+          /* Для групп pendingVoice по from может «перетереть» чужой голос,
+             поэтому вставляем напрямую в data — тогда insertOne сохранит его
+             для любого чата, включая группы. */
+          data.voice = v;
+          if (data.voiceDur != null) data.voiceDur = clampDur(data.voiceDur);
           if (u) pendingVoice.set(u, { voice: v, voiceDur: clampDur(data.voiceDur) });
           const wrappedCb = (res) => {
             try {

@@ -1,0 +1,534 @@
+/* ============================================================
+   Darkgram — iOS-стекло (v1)
+   Слой поверх style.css. Ничего не переопределяет логику,
+   только внешний вид: прозрачные «жидкие» панели, стеклянные
+   кнопки, аккуратные радиусы и мягкие тени в духе iOS.
+   ============================================================ */
+
+:root{
+  --glass-bg: rgba(28, 28, 36, .55);
+  --glass-bg-strong: rgba(22, 22, 30, .72);
+  --glass-stroke: rgba(255, 255, 255, .09);
+  --glass-stroke-hi: rgba(255, 255, 255, .16);
+  --glass-shadow: 0 10px 30px rgba(0, 0, 0, .38);
+  --glass-inner: inset 0 1px 0 rgba(255, 255, 255, .07);
+  --ios-radius: 16px;
+  --ios-radius-lg: 22px;
+  --ios-ease: cubic-bezier(.32, .72, 0, 1);
+  /* обновляем палитру мягче и темнее */
+  --bg: #0a0a10;
+  --panel: rgba(23, 23, 31, .62);
+  --panel2: rgba(255, 255, 255, .06);
+  --border: rgba(255, 255, 255, .085);
+}
+
+/* ---------- Фон: мягкое свечение вместо плоской заливки ---------- */
+body{
+  background:
+    radial-gradient(1100px 620px at 18% -8%, rgba(139, 92, 246, .22), transparent 62%),
+    radial-gradient(900px 560px at 104% 8%, rgba(6, 182, 212, .13), transparent 60%),
+    radial-gradient(760px 520px at 50% 116%, rgba(236, 72, 153, .11), transparent 65%),
+    var(--bg);
+  background-attachment: fixed;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* лёгкая «плёнка» поверх фона — даёт глубину, не мешает кликам */
+body::before{
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background: linear-gradient(180deg, rgba(255,255,255,.035), transparent 28%);
+}
+
+#auth, #app{ position: relative; z-index: 1; }
+
+/* ---------- Экран входа ---------- */
+#auth{
+  background:
+    radial-gradient(820px 520px at 50% 12%, rgba(139, 92, 246, .30), transparent 66%),
+    transparent;
+  backdrop-filter: blur(2px);
+}
+
+.auth-card{
+  background: var(--glass-bg-strong);
+  border: 1px solid var(--glass-stroke);
+  border-radius: var(--ios-radius-lg);
+  box-shadow: var(--glass-shadow), var(--glass-inner);
+  backdrop-filter: blur(28px) saturate(180%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  padding: 32px 28px;
+}
+
+.logo{ letter-spacing: -.02em; }
+.auth-sub{ letter-spacing: .01em; }
+
+/* сегмент-контрол как в iOS */
+.tabs, .side-tabs{
+  background: rgba(255, 255, 255, .055);
+  border: 1px solid rgba(255, 255, 255, .05);
+  border-radius: 12px;
+  padding: 3px;
+  gap: 2px;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, .28);
+}
+.tabs button, .side-tabs button{
+  border-radius: 9px;
+  transition: background .22s var(--ios-ease), color .22s var(--ios-ease), transform .12s var(--ios-ease);
+}
+.tabs button:active, .side-tabs button:active{ transform: scale(.97); }
+.tabs button.active, .side-tabs button.active{
+  background: rgba(255, 255, 255, .14);
+  color: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .3), inset 0 1px 0 rgba(255, 255, 255, .16);
+}
+.tabs button.active.root-active{
+  background: rgba(248, 113, 113, .28);
+  color: #ffe0e0;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .3), inset 0 1px 0 rgba(255, 255, 255, .16);
+}
+
+/* поля ввода — стеклянные */
+.input{
+  background: rgba(255, 255, 255, .055);
+  border: 1px solid var(--glass-stroke);
+  border-radius: 12px;
+  padding: 12px 13px;
+  transition: border-color .2s var(--ios-ease), background .2s var(--ios-ease), box-shadow .2s var(--ios-ease);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .04);
+}
+.input:focus{
+  border-color: rgba(167, 139, 250, .65);
+  background: rgba(255, 255, 255, .085);
+  box-shadow: 0 0 0 4px rgba(139, 92, 246, .16);
+}
+.input:disabled{ opacity: .55; }
+.input::placeholder{ color: rgba(255, 255, 255, .3); }
+.input-wrap .at{ color: rgba(255, 255, 255, .38); }
+
+/* главная кнопка — «жидкое стекло» с градиентом */
+.btn-primary, .btn-add, #addBtn, #sendBtn{
+  border-radius: 13px;
+  background-image: linear-gradient(180deg, rgba(255,255,255,.22), rgba(255,255,255,0) 52%),
+                    linear-gradient(135deg, #9d7bff, #7c3aed);
+  border: 1px solid rgba(255, 255, 255, .18);
+  box-shadow: 0 6px 18px rgba(124, 58, 237, .32), inset 0 1px 0 rgba(255, 255, 255, .35);
+  transition: transform .14s var(--ios-ease), box-shadow .2s var(--ios-ease), filter .2s var(--ios-ease);
+  letter-spacing: -.01em;
+}
+.btn-primary:hover, .btn-add:hover, #addBtn:hover, #sendBtn:hover{
+  background-image: linear-gradient(180deg, rgba(255,255,255,.26), rgba(255,255,255,0) 52%),
+                    linear-gradient(135deg, #ac8cff, #8b5cf6);
+  filter: brightness(1.03);
+}
+.btn-primary:active, .btn-add:active, #addBtn:active, #sendBtn:active{ transform: scale(.978); }
+
+.btn-ghost{
+  background: rgba(255, 255, 255, .07);
+  border: 1px solid var(--glass-stroke);
+  border-radius: 13px;
+  transition: background .2s var(--ios-ease), transform .14s var(--ios-ease);
+}
+.btn-ghost:hover{ background: rgba(255, 255, 255, .11); }
+.btn-ghost:active{ transform: scale(.978); }
+
+/* ---------- Боковая панель ---------- */
+#sidebar{
+  background: rgba(18, 18, 25, .55);
+  border-right: 1px solid var(--glass-stroke);
+  backdrop-filter: blur(26px) saturate(160%);
+  -webkit-backdrop-filter: blur(26px) saturate(160%);
+}
+.profile{ transition: background .2s var(--ios-ease); }
+.profile:hover{ background: rgba(255, 255, 255, .045); }
+
+.avatar{
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .08), 0 4px 12px rgba(0, 0, 0, .3);
+}
+
+.search-wrap input{
+  background: rgba(255, 255, 255, .06);
+  border: 1px solid var(--glass-stroke);
+  border-radius: 12px;
+  transition: background .2s var(--ios-ease), border-color .2s var(--ios-ease), box-shadow .2s var(--ios-ease);
+}
+.search-wrap input:focus{
+  border-color: rgba(167, 139, 250, .55);
+  background: rgba(255, 255, 255, .09);
+  box-shadow: 0 0 0 4px rgba(139, 92, 246, .14);
+  outline: none;
+}
+
+.chat-item, .user-item{
+  margin: 2px 8px;
+  border-radius: 14px;
+  transition: background .18s var(--ios-ease), transform .12s var(--ios-ease);
+}
+.chat-item:hover, .user-item:hover{ background: rgba(255, 255, 255, .055); }
+.chat-item:active, .user-item:active{ transform: scale(.99); }
+.chat-item.active{
+  background: linear-gradient(180deg, rgba(167, 139, 250, .24), rgba(139, 92, 246, .16));
+  box-shadow: inset 0 0 0 1px rgba(167, 139, 250, .28), inset 0 1px 0 rgba(255, 255, 255, .08);
+}
+.badge{
+  background: linear-gradient(180deg, #a78bfa, #8b5cf6);
+  box-shadow: 0 2px 6px rgba(124, 58, 237, .45), inset 0 1px 0 rgba(255, 255, 255, .35);
+}
+
+/* ---------- Плавучие круглые кнопки ---------- */
+.icon-btn{
+  border-radius: 50%;
+  transition: background .18s var(--ios-ease), color .18s var(--ios-ease), transform .12s var(--ios-ease);
+}
+.icon-btn:hover{ background: rgba(255, 255, 255, .09); }
+.icon-btn:active{ transform: scale(.92); }
+
+/* ---------- Шапка чата ---------- */
+#chatHeader{
+  background: rgba(20, 20, 28, .5);
+  border-bottom: 1px solid var(--glass-stroke);
+  backdrop-filter: blur(24px) saturate(160%);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+}
+.ch-name{ letter-spacing: -.012em; }
+
+/* ---------- Лента сообщений ---------- */
+#messages{ scroll-behavior: smooth; }
+
+.bubble{
+  border-radius: 19px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, .22);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+.row.other .bubble{
+  background: rgba(255, 255, 255, .075);
+  border: 1px solid rgba(255, 255, 255, .06);
+  border-bottom-left-radius: 7px;
+  color: var(--text);
+}
+.row.mine .bubble{
+  background-image: linear-gradient(180deg, rgba(255,255,255,.18), rgba(255,255,255,0) 55%),
+                    linear-gradient(135deg, #9d7bff, #7634ea);
+  border: 1px solid rgba(255, 255, 255, .14);
+  border-bottom-right-radius: 7px;
+  box-shadow: 0 4px 16px rgba(118, 52, 234, .3), inset 0 1px 0 rgba(255, 255, 255, .22);
+}
+.row.flash .bubble{
+  outline: 2px solid rgba(167, 139, 250, .85);
+  box-shadow: 0 0 0 6px rgba(139, 92, 246, .16);
+}
+
+.msg-actions{
+  background: rgba(30, 30, 40, .82);
+  border: 1px solid var(--glass-stroke-hi);
+  border-radius: 14px;
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, .5);
+}
+.act-btn{ border-radius: 50%; }
+.react-pop{
+  background: rgba(30, 30, 40, .86);
+  border: 1px solid var(--glass-stroke-hi);
+  border-radius: 16px;
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, .55);
+}
+.react-pop button{ border-radius: 11px; }
+
+.chip{
+  background: rgba(255, 255, 255, .07);
+  border: 1px solid var(--glass-stroke);
+  border-radius: 12px;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+.chip.mine{
+  background: rgba(139, 92, 246, .2);
+  border-color: rgba(167, 139, 250, .5);
+}
+
+/* ---------- Панель ответа и композер ---------- */
+#replyBar{
+  background: rgba(255, 255, 255, .055);
+  border: 1px solid var(--glass-stroke);
+  border-left: 3px solid var(--accent-2);
+  border-radius: 14px;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+.composer{
+  background: rgba(20, 20, 28, .62);
+  border-top: 1px solid var(--glass-stroke);
+  backdrop-filter: blur(26px) saturate(170%);
+  -webkit-backdrop-filter: blur(26px) saturate(170%);
+  gap: 8px;
+}
+.composer input[type=text]{
+  background: rgba(255, 255, 255, .075);
+  border: 1px solid var(--glass-stroke);
+  border-radius: 22px;
+  padding: 12px 16px;
+  transition: background .2s var(--ios-ease), border-color .2s var(--ios-ease), box-shadow .2s var(--ios-ease);
+}
+.composer input[type=text]:focus{
+  border-color: rgba(167, 139, 250, .55);
+  background: rgba(255, 255, 255, .1);
+  box-shadow: 0 0 0 4px rgba(139, 92, 246, .14);
+}
+#sendBtn{
+  border-radius: 50%;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  justify-content: center;
+}
+
+/* ---------- Иконки в композере: мягкие стеклянные пилюли ---------- */
+.composer .icon-btn,
+.composer .dg-vmic,
+.composer .dg-emoji-btn{
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  color: rgba(255, 255, 255, .62);
+  background: rgba(255, 255, 255, .05);
+  border: 1px solid rgba(255, 255, 255, .06);
+  transition: background .18s var(--ios-ease), color .18s var(--ios-ease), transform .12s var(--ios-ease);
+}
+.composer .icon-btn:hover,
+.composer .dg-vmic:hover,
+.composer .dg-emoji-btn:hover{
+  color: #fff;
+  background: rgba(255, 255, 255, .11);
+}
+.composer .icon-btn:active,
+.composer .dg-vmic:active,
+.composer .dg-emoji-btn:active{ transform: scale(.92); }
+
+/* микрофон в режиме записи — акцентным цветом */
+.composer .dg-vmic.rec-on{
+  color: #fff;
+  background-image: linear-gradient(180deg, rgba(255,255,255,.22), rgba(255,255,255,0) 52%),
+                    linear-gradient(135deg, #fb7185, #e11d48);
+  border-color: rgba(255, 255, 255, .2);
+  box-shadow: 0 4px 14px rgba(225, 29, 72, .38);
+}
+
+/* ---------- Пустое состояние чата ---------- */
+#empty{
+  color: rgba(255, 255, 255, .38);
+  text-align: center;
+  padding: 24px;
+  gap: 8px;
+}
+#empty svg{
+  filter: drop-shadow(0 6px 18px rgba(139, 92, 246, .35));
+  margin-bottom: 4px;
+}
+#empty > div{
+  font-size: 14px;
+  line-height: 1.5;
+}
+#empty > div:first-of-type{
+  font-size: 16px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, .6);
+}
+
+/* ---------- Индикатор «печатает» ---------- */
+#typing{
+  color: var(--accent-2);
+  opacity: .9;
+  transition: opacity .2s var(--ios-ease);
+}
+
+/* ---------- Голосовой плеер в пузырях ---------- */
+.dg-voice{
+  padding: 6px 10px 6px 6px;
+  background: rgba(255, 255, 255, .06);
+  border: 1px solid rgba(255, 255, 255, .08);
+  border-radius: 16px;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+.row.mine .dg-voice{
+  background: rgba(255, 255, 255, .12);
+  border-color: rgba(255, 255, 255, .18);
+}
+.dg-voice.off{ opacity: .5; }
+.dg-vbtn{
+  box-shadow: 0 3px 10px rgba(124, 58, 237, .35), inset 0 1px 0 rgba(255, 255, 255, .3);
+  transition: transform .12s var(--ios-ease), filter .18s var(--ios-ease);
+}
+.dg-vbtn:hover{ filter: brightness(1.08); }
+.dg-vbtn:active{ transform: scale(.9); }
+.dg-vbars i{ transition: background .1s linear, height .14s var(--ios-ease); }
+.dg-vbars i.on{ box-shadow: 0 0 4px rgba(255, 255, 255, .5); }
+.dg-vtime{ opacity: .72; }
+.dg-vspeed{
+  border-radius: 8px !important;
+  background: rgba(255, 255, 255, .08) !important;
+  border: 1px solid rgba(255, 255, 255, .14) !important;
+  transition: background .15s var(--ios-ease), transform .12s var(--ios-ease);
+}
+.dg-vspeed:hover{ background: rgba(255, 255, 255, .18) !important; }
+.dg-vspeed:active{ transform: scale(.9); }
+
+/* панель записи — стекло */
+.dg-vrec{
+  background: rgba(24, 24, 32, .85) !important;
+  border: 1px solid var(--glass-stroke-hi) !important;
+  border-radius: 16px !important;
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.07);
+}
+
+/* ---------- Модалки ---------- */
+.modal{ background: rgba(6, 6, 12, .55); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+.modal-card{
+  background: var(--glass-bg-strong);
+  border: 1px solid var(--glass-stroke-hi);
+  border-radius: 24px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, .55), var(--glass-inner);
+  backdrop-filter: blur(34px) saturate(180%);
+  -webkit-backdrop-filter: blur(34px) saturate(180%);
+}
+.modal-close{ border-radius: 50%; transition: background .18s var(--ios-ease), color .18s var(--ios-ease); }
+.modal-close:hover{ background: rgba(255, 255, 255, .08); }
+
+/* ---------- Диалоги dg-* и панели групп gp-* (из app.js) ---------- */
+.dg-overlay, .gp-overlay{
+  background: rgba(6, 6, 12, .55) !important;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+.dg-card, .gp-card{
+  background: var(--glass-bg-strong) !important;
+  border: 1px solid var(--glass-stroke-hi) !important;
+  border-radius: 24px !important;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, .55), var(--glass-inner) !important;
+  backdrop-filter: blur(34px) saturate(180%);
+  -webkit-backdrop-filter: blur(34px) saturate(180%);
+}
+.dg-ico{ border-radius: 13px; box-shadow: inset 0 1px 0 rgba(255,255,255,.25); }
+.dg-input{
+  background: rgba(255, 255, 255, .06) !important;
+  border: 1px solid var(--glass-stroke) !important;
+  border-radius: 12px !important;
+}
+.dg-input:focus{
+  border-color: rgba(167, 139, 250, .6) !important;
+  box-shadow: 0 0 0 4px rgba(139, 92, 246, .15);
+}
+.dg-btn{ border-radius: 13px; transition: filter .2s var(--ios-ease), transform .14s var(--ios-ease); }
+.dg-btn:active{ transform: scale(.978); }
+.dg-ok{
+  background-image: linear-gradient(180deg, rgba(255,255,255,.22), rgba(255,255,255,0) 52%),
+                    linear-gradient(135deg, #9d7bff, #7c3aed);
+  border: 1px solid rgba(255, 255, 255, .18);
+  box-shadow: 0 6px 18px rgba(124, 58, 237, .3), inset 0 1px 0 rgba(255, 255, 255, .3);
+}
+.dg-ok.danger{
+  background-image: linear-gradient(180deg, rgba(255,255,255,.2), rgba(255,255,255,0) 52%),
+                    linear-gradient(135deg, #fb7185, #e11d48);
+  box-shadow: 0 6px 18px rgba(225, 29, 72, .3), inset 0 1px 0 rgba(255, 255, 255, .28);
+}
+.dg-cancel{
+  background: rgba(255, 255, 255, .07);
+  border: 1px solid var(--glass-stroke);
+}
+.dg-cancel:hover{ background: rgba(255, 255, 255, .11); }
+
+.gm-btn{
+  background: rgba(255, 255, 255, .07);
+  border: 1px solid var(--glass-stroke);
+  border-radius: 10px;
+}
+.gm-btn:hover{ background: rgba(255, 255, 255, .11); }
+.grp-check{ border-bottom: 1px solid rgba(255, 255, 255, .06); }
+.gm-row{ border-bottom: 1px solid rgba(255, 255, 255, .06); }
+
+/* ---------- Эмодзи и голос (стили из features/*.js) ---------- */
+.dg-emoji-panel{
+  background: rgba(24, 24, 32, .82) !important;
+  border: 1px solid var(--glass-stroke-hi) !important;
+  backdrop-filter: blur(30px) saturate(180%);
+  -webkit-backdrop-filter: blur(30px) saturate(180%);
+  box-shadow: 0 -10px 40px rgba(0, 0, 0, .5), var(--glass-inner) !important;
+}
+.dg-emoji-btn{ border-radius: 50%; }
+.dg-emoji-btn:hover{ background: rgba(255, 255, 255, .09); }
+.dg-emoji-tab{ border-radius: 10px; }
+.dg-vpanel, .dg-vrec{
+  background: rgba(24, 24, 32, .82) !important;
+  border: 1px solid var(--glass-stroke-hi) !important;
+  backdrop-filter: blur(30px) saturate(180%);
+  -webkit-backdrop-filter: blur(30px) saturate(180%);
+}
+
+/* ---------- Скроллбары как в iOS ---------- */
+::-webkit-scrollbar{ width: 8px; height: 8px; }
+::-webkit-scrollbar-track{ background: transparent; }
+::-webkit-scrollbar-thumb{
+  background: rgba(255, 255, 255, .12);
+  border-radius: 8px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover{ background: rgba(255, 255, 255, .2); background-clip: padding-box; }
+
+/* ---------- Мобильная адаптация стекла ---------- */
+@media (max-width: 768px){
+  #sidebar{ background: rgba(16, 16, 22, .62); }
+  #chatArea{ background: transparent; }
+  #chatHeader, .composer{ background: rgba(18, 18, 26, .68); }
+  .bubble{ border-radius: 20px; }
+  .modal-card{ border-radius: 26px; }
+  .composer input[type=text]{ border-radius: 21px; }
+  #sendBtn{ width: 42px; height: 42px; }
+}
+
+/* ---------- Тонкие штрихи под iOS ---------- */
+/* заголовки в модалках и панелях — плотнее трекинг */
+.modal-card h3,
+.dg-title,
+.gp-card .dg-title{ letter-spacing: -.015em; }
+
+/* хинты и подписи — мягче */
+.hint, .auth-sub, .ch-status, .gm-sub{ color: rgba(255, 255, 255, .42); }
+
+/* разделители в списках — почти невидимые, как в iOS */
+.profile{ border-bottom-color: rgba(255, 255, 255, .06); }
+#chatHeader{ border-bottom-color: rgba(255, 255, 255, .07); }
+
+/* значок «в сети» — с лёгким свечением */
+.dot{ box-shadow: 0 0 0 3px rgba(34, 197, 94, .16); }
+
+/* аватарка профиля в модалке — стеклянная окантовка */
+.avatar-edit{
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, .07), 0 8px 24px rgba(0, 0, 0, .4);
+}
+
+/* ссылки/упоминания в сообщениях */
+.row .bubble a{ color: #c4b5fd; text-decoration: none; }
+.row .bubble a:hover{ text-decoration: underline; }
+
+/* iPhone «safe area» для нижнего жеста */
+@supports (padding: env(safe-area-inset-bottom)){
+  .composer{ padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
+  #sidebar{ padding-bottom: env(safe-area-inset-bottom); }
+}
+
+/* Уважаем настройку «меньше движения» */
+@media (prefers-reduced-motion: reduce){
+  *{ transition-duration: .01ms !important; animation-duration: .01ms !important; scroll-behavior: auto !important; }
+}

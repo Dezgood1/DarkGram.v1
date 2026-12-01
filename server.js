@@ -50,6 +50,32 @@ const avaUpload = multer({
   },
 });
 
+// ---------- Аудио отдаём с правильным Content-Type ----------
+// Express по умолчанию отдаёт .webm как video/webm, из-за чего некоторые
+// браузеры отказываются проигрывать голосовые. Роут ДО express.static,
+// иначе статика успевает раньше и ставит неверный MIME.
+const AUDIO_MIME = {
+  '.webm': 'audio/webm',
+  '.weba': 'audio/webm',
+  '.ogg': 'audio/ogg',
+  '.m4a': 'audio/mp4',
+  '.mp4': 'audio/mp4',
+  '.mp3': 'audio/mpeg',
+  '.wav': 'audio/wav',
+};
+const voiceFilesDir = path.join(__dirname, 'public', 'uploads', 'voice');
+app.get('/uploads/voice/*', (req, res, next) => {
+  const name = path.basename(req.path || '');
+  if (name.indexOf('..') !== -1) return next();
+  const type = AUDIO_MIME[path.extname(name).toLowerCase()];
+  if (!type) return next();
+  const abs = path.join(voiceFilesDir, name);
+  if (path.dirname(abs) !== voiceFilesDir) return next();
+  res.setHeader('Content-Type', type);
+  res.setHeader('Accept-Ranges', 'bytes');
+  res.sendFile(abs, { headers: { 'Content-Type': type } }, (err) => { if (err) next(err); });
+});
+
 app.use(express.static(path.join(__dirname, 'public')));
 
 // Найти пользователя по токену сессии
@@ -902,6 +928,7 @@ start();
   function gmsgOut(doc, forUser){
     const o = msgOut(doc);
     o.read = (doc.readBy||[]).some(u=>u!==doc.from) || doc.read === true;
+    if(doc && typeof doc.voice === 'string'){ o.voice = doc.voice; if(doc.voiceDur != null) o.voiceDur = doc.voiceDur; }
     return o;
   }
   async function enrichGroup(g){

@@ -43,10 +43,15 @@
     + 'background:linear-gradient(135deg,var(--accent,#8b5cf6),#a855f7);display:flex;align-items:center;'
     + 'justify-content:center;cursor:pointer;touch-action:manipulation}'
     + '.dg-vbtn:disabled{opacity:.4;cursor:default}'
-    + '.dg-vbars{flex:1;display:flex;align-items:center;gap:2px;height:26px}'
+    + '.dg-vbars{flex:1;display:flex;align-items:center;gap:2px;height:26px;cursor:pointer;touch-action:manipulation}'
     + '.dg-vbars i{width:3px;border-radius:2px;background:rgba(255,255,255,.38);transition:background .12s}'
     + '.dg-vbars i.on{background:#fff}'
-    + '.dg-vdur{font-size:11px;opacity:.85;min-width:34px;text-align:right;font-variant-numeric:tabular-nums}';
+    + '.dg-vtime{font-size:10.5px;opacity:.8;min-width:36px;text-align:right;font-variant-numeric:tabular-nums;flex-shrink:0}'
+    + '.dg-vspeed{font-size:10px;font-weight:700;opacity:.85;padding:2px 5px;border-radius:7px;'
+    + 'border:1px solid rgba(255,255,255,.18);background:transparent;color:inherit;flex-shrink:0;line-height:1.1;cursor:pointer}'
+    + '.dg-vspeed:hover{background:rgba(255,255,255,.12)}'
+    + '.dg-voice.mini{min-width:0}'
+    + '.dg-voice.mini .dg-vbars{max-width:120px}';
   const st=document.createElement('style');
   st.id='dg-voice-css'; st.textContent=css;
   document.head.appendChild(st);
@@ -79,42 +84,72 @@
     return null;
   }
 
-  /* Сниффер: запоминаем, каким событием уходят сообщения в каждый чат —
-     как это делает модуль пересылки. Работает после первого же текстового сообщения. */
-  const learned={};
+  /* Больше не перехватываем socket.emit — отправка явная, в sendVoice(). */
   const origEmit=socket.emit.bind(socket);
-  socket.emit=function(ev){
-    try{
-      if(typeof ev==='string'){
-        const args=Array.prototype.slice.call(arguments,1);
-        const a0=args.find(a=>a&&typeof a==='object'&&!Array.isArray(a));
-        if(a0&&(typeof a0.text==='string'||typeof a0.img==='string')){
-          const chat=activeChat();
-          if(chat) learned[chat]={ev,obj:Object.assign({},a0)};
-        }
-      }
-    }catch(e){}
-    return origEmit.apply(socket,arguments);
-  };
 
   function sendVoice(src,dur){
-    const chat=activeChat(); if(!chat)return;
+    const chat=activeChat();
+    if(!chat){ toast('Сначала откройте чат'); return; }
+    if(!src){ toast('Не удалось подготовить аудио'); return; }
     const replyId=currentReplyId();
+
+    /* Собираем payload явно, без «выученных» шаблонов:
+       сервер принимает голосовые только через private/broadcast message. */
     let ev,obj;
-    const tpl=learned[chat];
-    if(tpl){
-      ev=tpl.ev; obj=Object.assign({},tpl.obj);
-      delete obj.img; delete obj.replyId;
-    } else if(chat===BROADCAST){
-      ev='broadcast message'; obj={};
-    } else if(chat.indexOf(GP)===0){
-      ev='group message'; obj={groupId:chat.slice(GP.length)};
+    if(chat===BROADCAST){
+      ev='broadcast message';
+      obj={};
     } else {
-      ev='private message'; obj={to:chat};
+      /* группы и личка идут одним событием 'private message',
+         в to передаётся либо username, либо 'group:<id>' */
+      ev='private message';
+      obj={to:chat};
     }
-    obj.text=MARKER; obj.voice=src; obj.voiceDur=Math.round(dur);
+    obj.text=MARKER;
+    obj.voice=src;
+    obj.voiceDur=Math.max(1,Math.round(dur||1));
     if(replyId)obj.replyId=replyId;
-    origEmit(ev,obj,(res)=>{ if(res&&!res.ok)toast(res.error||'Не удалось отправить голосовое'); });
+
+    origEmit(ev,obj,(res)=>{
+      if(res && res.ok===false){
+        toast(res.error||'Не удалось отправить голосовое');
+        return;
+      }
+      /* Локально показываем сразу, не дожидаясь эха от сервера —
+         иначе на медленной сети кажется, что сообщение «потерялось». */
+      try{
+        const key = (chat===BROADCAST) ? BROADCAST : chat;
+        if(typeof store!=='undefined' && typeof active!=='undefined'){
+          if(!store[key]) store[key]=[];
+          const meName = (typeof me!=='undefined' && me && me.username) ? me.username : null;
+          const echo = {
+            _id:'tmp-'+Date.now()+'-'+Math.random().toString(36).slice(2),
+            chatId: key,
+            from: meName,
+            to: (chat===BROADCAST?null:chat),
+            text: MARKER, img:null, reply:null,
+            read:false, edited:false,
+            at:new Date(),
+            voice:src, voiceDur:obj.voiceDur,
+          };
+          store[key].push(echo);
+          if(typeof renderMessages==='function' && key===active) renderMessages();
+          if(typeof loadChats==='function') loadChats();
+          /* Убираем локальную копию, когда сервер пришлёт настоящее сообщение —
+             иначе в ленте будет дубль (временное + серверное). */
+          setTimeout(()=>{
+            try{
+              const arr=store[key]; if(!arr)return;
+              const i=arr.findIndex(x=>x && x._id===echo._id);
+              if(i>=0 && arr.some(x=>x && x.voice===src && x._id!==echo._id)){
+                arr.splice(i,1);
+                if(key===active && typeof renderMessages==='function') renderMessages();
+              }
+            }catch(e){}
+          }, 4000);
+        }
+      }catch(e){}
+    });
     /* как в основном коде: после отправки сбрасываем полосу ответа */
     try{ if(typeof replyTo!=='undefined') replyTo=null; if(typeof updateReplyBar==='function')updateReplyBar(); }catch(e){}
   }
@@ -234,14 +269,24 @@
       if($('#msgInput')&&$('#msgInput').disabled)return;
       startRec(); };
     const att=$('#attachBtn');
-    if(att)comp.insertBefore(micEl,att); else comp.insertBefore(micEl,comp.firstChild);
+    comp.insertBefore(micEl, att || $('#sendBtn') || null);
     const mi=$('#msgInput');
+    // Показываем микрофон, пока поле пустое; на непустом тексте прячем — как в TG.
     if(mi){
-      const sync=()=>{ micEl.style.display=mi.disabled?'none':'flex'; };
+      const sync=()=>{
+        if(mi.disabled){ micEl.style.display='none'; return; }
+        micEl.style.display=((mi.value||'').trim()?'none':'flex');
+      };
       sync();
-      new MutationObserver(sync).observe(mi,{attributes:true,attributeFilter:['disabled']});
+      mi.addEventListener('input', sync);
+      new MutationObserver(sync).observe(mi,{attributes:true,attributeFilter:['disabled','value']});
     }
-    if(!window.MediaRecorder)micEl.style.display='none';
+    // MediaRecorder проверяем мягко: кнопку не прячем насовсем,
+    // а отключаем «запись» с понятной подсказкой при нажатии.
+    if(!window.MediaRecorder || !navigator.mediaDevices){
+      micEl.title='Запись не поддерживается этим браузером';
+      micEl.style.opacity='.45';
+    }
     return true;
   }
   let tries=0;
@@ -255,42 +300,99 @@
   const ICON_PLAY='<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
   const ICON_PAUSE='<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>';
 
-  let audioEl=null, playingId=null;
+  let audioEl=null, playingId=null, playQueue=null;   /* очередь для автозапуска следующего */
   function cssEsc(s){ return String(s).replace(/"/g,'\\"'); }
+  function wrapOf(id){ return document.querySelector('.dg-voice[data-id="'+cssEsc(id)+'"]'); }
   function setBtn(wrap,play){ const b=wrap&&wrap.querySelector('.dg-vbtn'); if(b)b.innerHTML=play?ICON_PLAY:ICON_PAUSE; }
+  function setTime(wrap,cur,dur){
+    if(!wrap)return;
+    const el=wrap.querySelector('.dg-vtime'); if(!el)return;
+    el.textContent = typeof dur==='number' && isFinite(dur) && dur>0
+      ? fmt(cur)+' / '+fmt(dur) : fmt(cur);
+  }
   function paint(id,fraction){
-    const wrap=document.querySelector('.dg-voice[data-id="'+cssEsc(id)+'"]');
+    const wrap=wrapOf(id);
     if(!wrap)return;
     const bars=wrap.querySelectorAll('.dg-vbars i');
     const n=Math.round(fraction*bars.length);
     bars.forEach((b,i)=>b.classList.toggle('on',i<n));
   }
+  /* перемотка по клику на бары */
+  function seekTo(id, fraction){
+    if(!audioEl || playingId!==id || !audioEl.duration || !isFinite(audioEl.duration))return;
+    try{ audioEl.currentTime = Math.max(0,Math.min(1,fraction))*audioEl.duration; }
+    catch(e){}
+    paint(id,fraction);
+    setTime(wrapOf(id),audioEl.currentTime,audioEl.duration);
+  }
+  /* следующее голосовое в ленте — автоплей как в TG */
+  function nextVoiceAfter(id){
+    const all=Array.from(document.querySelectorAll('.dg-voice[data-id]'));
+    const idx=all.findIndex(w=>w.dataset.id===id);
+    if(idx<0)return null;
+    for(let j=idx+1;j<all.length;j++){
+      const w=all[j];
+      if(!w.classList.contains('off')){ return w; }
+    }
+    return null;
+  }
   function togglePlay(id,src,wrap){
-    if(playingId===id&&audioEl&&!audioEl.paused){ audioEl.pause(); paint(id,1); playingId=null; setBtn(wrap,true); return; }
+    if(playingId===id&&audioEl&&!audioEl.paused){ audioEl.pause(); playingId=null; setBtn(wrap,true); return; }
     if(!audioEl){
       audioEl=new Audio();
-      audioEl.addEventListener('timeupdate',()=>{ if(playingId&&audioEl.duration)paint(playingId,audioEl.currentTime/audioEl.duration); });
+      audioEl.preload='metadata';
+      /* Диагностика: если браузер не смог декодировать — показываем причину, а не молчим */
+      audioEl.addEventListener('error',()=>{
+        const err=audioEl.error;
+        const codes={1:'воспроизведение прервано',2:'ошибка сети',3:'не удалось декодировать аудио',4:'формат не поддерживается'};
+        const why=err&&codes[err.code]?codes[err.code]:'ошибка воспроизведения';
+        const cur=playingId?wrapOf(playingId):null;
+        if(cur)setBtn(cur,true);
+        playingId=null;
+        toast('Не удалось проиграть: '+why);
+      });
+      audioEl.addEventListener('timeupdate',()=>{
+        if(playingId&&audioEl.duration){
+          paint(playingId,audioEl.currentTime/audioEl.duration);
+          setTime(wrapOf(playingId),audioEl.currentTime,audioEl.duration);
+        }
+      });
       audioEl.addEventListener('ended',()=>{
-        if(playingId){
-          paint(playingId,0);
-          const prev=document.querySelector('.dg-voice[data-id="'+cssEsc(playingId)+'"]');
-          if(prev)setBtn(prev,true);
+        const ended=playingId;
+        if(ended){
+          paint(ended,0);
+          const prev=wrapOf(ended);
+          if(prev){ setBtn(prev,true); setTime(prev,0,audioEl.duration); }
         }
         playingId=null;
+        // автоплей следующего голосового, если оно есть и мы не ушли в другой чат
+        const next=ended?nextVoiceAfter(ended):null;
+        if(next && next.dataset.src){
+          playingId=null; togglePlay(next.dataset.id,next.dataset.src,next);
+        }
       });
     }
     if(playingId&&playingId!==id){
-      const prev=document.querySelector('.dg-voice[data-id="'+cssEsc(playingId)+'"]');
-      if(prev)setBtn(prev,true);
-      paint(playingId,0);
+      const prev=wrapOf(playingId);
+      if(prev){ setBtn(prev,true); paint(playingId,0); setTime(prev,0,audioEl.duration); }
     }
     audioEl.src=src; playingId=id; setBtn(wrap,false); paint(id,0);
+    audioEl.playbackRate=speedRate;
     audioEl.play().catch(()=>{ toast('Не удалось воспроизвести'); });
+  }
+  /* скорость 1x → 1.5x → 2x */
+  const SPEEDS=[1,1.5,2];
+  let speedRate=1;
+  function cycleSpeed(btn){
+    speedRate=SPEEDS[(SPEEDS.indexOf(speedRate)+1)%SPEEDS.length];
+    if(audioEl)audioEl.playbackRate=speedRate;
+    document.querySelectorAll('.dg-vspeed').forEach(b=>b.textContent=speedRate+'x');
   }
 
   function buildPlayer(id,src,dur){
     const wrap=document.createElement('div');
     wrap.className='dg-voice'+(src?'':' off'); wrap.dataset.id=id;
+    if(src)wrap.dataset.src=src;
     const btn=document.createElement('button');
     btn.className='dg-vbtn'; btn.type='button';
     btn.innerHTML=ICON_PLAY;
@@ -302,16 +404,31 @@
       b.style.height=(4+((h>>(i%11))&7)+((i*7)%5))+'px';
       bars.appendChild(b);
     }
-    const durEl=document.createElement('span');
-    durEl.className='dg-vdur';
-    durEl.textContent=typeof dur==='number'?fmt(dur):(src?'…':'—');
-    wrap.appendChild(btn); wrap.appendChild(bars); wrap.appendChild(durEl);
+    const timeEl=document.createElement('span');
+    timeEl.className='dg-vtime';
+    timeEl.textContent=typeof dur==='number'?fmt(dur):(src?'0:00':'—');
+    wrap.appendChild(btn); wrap.appendChild(bars); wrap.appendChild(timeEl);
+    // скрытая кнопка скорости — проявится при первом воспроизведении
+    const spd=document.createElement('button');
+    spd.className='dg-vspeed'; spd.type='button'; spd.textContent=speedRate+'x';
+    spd.title='Скорость воспроизведения'; spd.style.display='none';
+    spd.onclick=(e)=>{ e.stopPropagation(); cycleSpeed(spd); };
+    wrap.appendChild(spd);
     if(src){
       btn.onclick=(e)=>{ e.stopPropagation(); togglePlay(id,src,wrap); };
+      bars.onclick=(e)=>{
+        e.stopPropagation();
+        const r=bars.getBoundingClientRect();
+        if(!r.width)return;
+        seekTo(id, (e.clientX-r.left)/r.width);
+        if(playingId!==id) togglePlay(id,src,wrap);
+      };
       const probe=new Audio(); probe.preload='metadata';
       probe.addEventListener('loadedmetadata',()=>{
-        if(durEl.textContent==='…'&&probe.duration&&isFinite(probe.duration))
-          durEl.textContent=fmt(probe.duration);
+        if(probe.duration&&isFinite(probe.duration)&&probe.duration>0){
+          if(typeof dur!=='number')timeEl.textContent=fmt(probe.duration);
+          if(playingId===id)setTime(wrap,audioEl?audioEl.currentTime:0,probe.duration);
+        }
       },{once:true});
       probe.src=src;
     }
@@ -327,28 +444,76 @@
     const byId=new Map(msgs.map(m=>[String(m._id||m.id||''),m]));
     box.querySelectorAll('.row[data-id]').forEach(row=>{
       const id=row.dataset.id;
-      const bub=row.querySelector('.bubble'); if(!bub||bub.querySelector('.dg-voice'))return;
+      const bub=row.querySelector('.bubble'); if(!bub)return;
       const m=byId.get(id);
       const src=(m&&typeof m.voice==='string')?m.voice:null;
-      const markerSpan=bub.querySelector('span');
-      const hasMarker=markerSpan&&(markerSpan.textContent||'').indexOf('🎤')===0;
+      // Маркер бывает не только в первом span (например, после <br> или внутри reply-quote)
+      const allSpans=bub.querySelectorAll('span');
+      let markerSpan=null;
+      allSpans.forEach(s=>{
+        if(!markerSpan && (s.textContent||'').indexOf('🎤')===0 && !s.closest('.dg-voice')) markerSpan=s;
+      });
+      const hasMarker=!!markerSpan;
       if(!src&&!hasMarker)return;
+      if(bub.querySelector('.dg-voice')){
+        // плеер уже есть — просто обновим src, если он появился позже
+        const existing=bub.querySelector('.dg-voice');
+        if(src&&!existing.dataset.src){
+          const fresh=buildPlayer(id,src,(m&&typeof m.voiceDur==='number')?m.voiceDur:null);
+          existing.replaceWith(fresh);
+        }
+        if(markerSpan)markerSpan.remove();
+        return;
+      }
       if(markerSpan)markerSpan.remove();
       const br=bub.querySelector('br'); if(br)br.remove();
       const dur=(m&&typeof m.voiceDur==='number')?m.voiceDur:null;
       const player=buildPlayer(id,src,dur);
       const rq=bub.querySelector('.reply-quote');
-      if(rq){ if(rq.nextSibling)bub.insertBefore(player,rq.nextSibling); else bub.appendChild(player); }
-      else bub.insertBefore(player,bub.firstChild);
+      if(rq){ if(rq.nextSibling)bub.insertBefore(player,rq.nextSibling); else bub.appendChild(player); } else bub.insertBefore(player,bub.firstChild);
     });
   }
 
-  if(typeof renderMessages==='function'){
+  /* Надёжный хук: не полагаемся на одну обёртку — вешаем на контейнер. */
+  function hookFeed(){
+    const box=$('#messages'); if(!box)return;
+    if(box.dataset.dgVoiceHooked)return;
+    box.dataset.dgVoiceHooked='1';
+    const mo=new MutationObserver(()=>{ try{ enhance(); }catch(e){} });
+    mo.observe(box,{childList:true});
+    try{ enhance(); }catch(e){}
+  }
+
+  /* Основной путь — MutationObserver на #messages; плюс подстраховка обёрткой. */
+  (function initFeed(){
+    let tries=0;
+    (function tick(){
+      if(hookFeed()){ 
+        // мгновенно прогоняем, если лента уже отрисована
+        return;
+      }
+      if(++tries<300) setTimeout(tick,50);
+    })();
+  })();
+
+  function wrapRenderVoice(){
+    if(typeof renderMessages!=='function')return false;
+    if(renderMessages.__dgVoiceWrapped)return true;
     const RM0=renderMessages;
-    renderMessages=function(scrollToId){
+    const wrapped=function(scrollToId){
       const r=RM0(scrollToId);
       try{ enhance(); }catch(e){}
       return r;
     };
+    wrapped.__dgVoiceWrapped=true;
+    renderMessages=wrapped;
+    try{ enhance(); }catch(e){}
+    return true;
+  }
+  if(!wrapRenderVoice()){
+    let tries=0;
+    const t=setInterval(()=>{
+      if(wrapRenderVoice()||++tries>300)clearInterval(t);
+    },50);
   }
 })();
