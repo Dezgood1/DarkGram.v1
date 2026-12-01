@@ -406,6 +406,11 @@ form{display:none}form.active{display:block}
 .msg-ava .avatar{width:30px;height:30px;font-size:12px}
 .msg-ava:hover .avatar{filter:brightness(1.12)}
 
+/* ---------- Голосовые: маркер-заглушка ---------- */
+/* Плейсхолдер мгновенно заменяется плеером (voice.js); если что-то
+   пойдёт не так — не мигаем текстом «🎤». */
+.dg-voice-hint{display:none !important}
+
 /* ---------- Мобильная адаптация ---------- */
 .row.show-actions .msg-actions{display:flex}
 

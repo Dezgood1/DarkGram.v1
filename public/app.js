@@ -1915,7 +1915,16 @@ function renderMessages(scrollToId){
       rq.onclick=()=>jumpTo(m.reply.id);
       bub.appendChild(rq);
     }
+    /* Файл (документ) — ссылка на скачивание */
+    if(m.file){const f=document.createElement('a');f.className='msg-file';f.href=m.file;f.target='_blank';
+      f.textContent='📎 '+(m.fileName||'Файл');bub.appendChild(f);}
     if(m.img){const img=document.createElement('img');img.src=m.img;img.onclick=()=>window.open(m.img,'_blank');bub.appendChild(img);}
+    /* Голосовое: пузырь может быть без текста. Ставим маркер — его
+       подхватит voice.js и заменит на плеер (метка не видна). */
+    if(m.voice && !m.text && !m.img){
+      const span=document.createElement('span');span.className='dg-voice-hint';
+      span.textContent='🎤';bub.appendChild(span);
+    }
     if(m.text){const span=document.createElement('span');span.innerHTML=esc(m.text);
       if(m.img)bub.appendChild(document.createElement('br'));bub.appendChild(span);}
     col.appendChild(bub);
