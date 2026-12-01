@@ -40,17 +40,22 @@ let canRevokeRoot = false;
   .search-snip mark{background:rgba(139,92,246,.4);color:#fff;border-radius:3px;padding:0 1px}
   /* Карточка профиля по клику на ник/аву */
   .up-card{width:340px;max-width:92vw;background:var(--panel);border:1px solid var(--border);
-    border-radius:18px;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.6);animation:dgPop .18s ease;
+    border-radius:18px;overflow:visible;box-shadow:0 18px 50px rgba(0,0,0,.6);animation:dgPop .18s ease;
     position:relative;display:flex;flex-direction:column;max-height:88vh}
   .up-banner{height:120px;width:100%;background:linear-gradient(135deg,#5b21b6,#a2389a);
-    background-size:cover;background-position:center;position:relative;flex-shrink:0}
+    background-size:cover;background-position:center;position:relative;flex-shrink:0;
+    border-radius:18px 18px 0 0;overflow:hidden}
   .up-banner img{width:100%;height:100%;object-fit:cover;display:block}
   .up-close{position:absolute;top:10px;right:10px;width:28px;height:28px;border-radius:50%;
     display:flex;align-items:center;justify-content:center;color:#fff;background:rgba(0,0,0,.35);z-index:3}
   .up-close:hover{background:rgba(0,0,0,.55)}
   .up-body{padding:0 18px 18px;margin-top:-38px;position:relative;z-index:2;overflow-y:auto}
   .up-ava{width:78px;height:78px;border-radius:50%;border:3px solid var(--panel);
-    box-shadow:0 6px 18px rgba(0,0,0,.45);position:relative;font-size:28px}
+    box-shadow:0 6px 18px rgba(0,0,0,.45);position:relative;font-size:28px;z-index:5}
+  .up-ava.has-frame::after{content:"";position:absolute;inset:-22%;border-radius:50%;
+    background:var(--frame-src) center/contain no-repeat;pointer-events:none;
+    filter:drop-shadow(0 2px 6px rgba(0,0,0,.45));z-index:2}
+  .up-ava.has-frame img{border-radius:50%;overflow:hidden;position:relative;z-index:1}
   .up-ava-on{position:absolute;right:2px;bottom:2px;width:15px;height:15px;border-radius:50%;
     background:#22c55e;border:3px solid var(--panel)}
   .up-name{font-size:18px;font-weight:800;margin-top:10px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
@@ -174,12 +179,44 @@ function isVip(u){ return String((u&&u.username)||u||'')===VIP_USER; }
 function hasStyledName(u){
   return isVip(u) || !!(u && (u.nickColor || u.crown));
 }
-/* Тап по короне (мобилки/тач) — показываем подсказку ADMIN */
-document.addEventListener('click',(e)=>{
-  const w=e.target.closest&&e.target.closest('.vip-crown-wrap');
-  document.querySelectorAll('.vip-crown-wrap.show').forEach(el=>{ if(el!==w) el.classList.remove('show'); });
-  if(w){ e.stopPropagation(); w.classList.toggle('show'); }
+/* Подсказки ADMIN / Верифицирован — fixed-портал поверх всего,
+   поэтому их не обрезает ни баннер, ни прокручиваемое тело карточки. */
+let dgTipEl=null;
+function hideDgTip(){ if(dgTipEl){ dgTipEl.remove(); dgTipEl=null; } }
+function showDgTip(anchor,text,cls){
+  hideDgTip();
+  if(!anchor || !anchor.getBoundingClientRect) return;
+  const r=anchor.getBoundingClientRect();
+  if(!r.width && !r.height) return;
+  const t=document.createElement('div');
+  t.className='dg-tip'+(cls?' '+cls:'');
+  t.textContent=text;
+  t.style.left=Math.round(r.left+r.width/2)+'px';
+  t.style.top=Math.round(r.top-6)+'px';
+  document.body.appendChild(t);
+  dgTipEl=t;
+}
+function tipForWrap(w){
+  if(!w) return;
+  if(w.classList.contains('vip-crown-wrap')) showDgTip(w,'ADMIN');
+  else if(w.classList.contains('verified-wrap')) showDgTip(w,'Верифицирован','verified');
+}
+/* Тап/наведение на корону или галочку */
+document.addEventListener('pointerover',(e)=>{
+  const w=e.target.closest&&e.target.closest('.vip-crown-wrap,.verified-wrap');
+  if(w) tipForWrap(w);
 },{passive:true});
+document.addEventListener('pointerout',(e)=>{
+  const w=e.target.closest&&e.target.closest('.vip-crown-wrap,.verified-wrap');
+  if(w) hideDgTip();
+},{passive:true});
+document.addEventListener('click',(e)=>{
+  const w=e.target.closest&&e.target.closest('.vip-crown-wrap,.verified-wrap');
+  if(w){ e.stopPropagation(); tipForWrap(w); }
+  else hideDgTip();
+},{passive:true});
+document.addEventListener('scroll',()=>hideDgTip(),{passive:true,capture:true});
+window.addEventListener('resize',()=>hideDgTip());
 function vipCrownSvg(){
   return '<svg class="vip-crown" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8l4 3 6-7 6 7 4-3-2 12H4z"/><path d="M4 20h16"/></svg>';
 }
@@ -316,7 +353,7 @@ function openMyProfile(){
   if(typeof $('#profileBtn').onclick==='function') $('#profileBtn').onclick();
   else $('#profileModal').classList.add('active');
 }
-function verifiedSvg(size){ return '<svg class="verified" width="'+(size||14)+'" height="'+(size||14)+'" viewBox="0 0 24 24" fill="#38bdf8"><path d="M12 2 9.6 4.4 6.3 4l-.9 3.2L2.6 9l1.4 3-1.4 3 2.8 1.8.9 3.2 3.3-.4L12 22l2.4-2.4 3.3.4.9-3.2 2.8-1.8-1.4-3 1.4-3-2.8-1.8-.9-3.2-3.3.4z"/><path d="m9 12 2 2 4-4" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>'; }
+function verifiedSvg(size){ return '<span class="verified-wrap" tabindex="0" aria-label="Верифицирован"><svg class="verified" width="'+(size||14)+'" height="'+(size||14)+'" viewBox="0 0 24 24" fill="#38bdf8"><path d="M12 2 9.6 4.4 6.3 4l-.9 3.2L2.6 9l1.4 3-1.4 3 2.8 1.8.9 3.2 3.3-.4L12 22l2.4-2.4 3.3.4.9-3.2 2.8-1.8-1.4-3 1.4-3-2.8-1.8-.9-3.2-3.3.4z"/><path d="m9 12 2 2 4-4" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="verified-tip">Верифицирован</span></span>'; }
 function rootBadge(){ return '<span class="root-badge">ROOT</span>'; }
 function badgesFor(u){ let h=''; if(u.verified) h+=verifiedSvg(14); if(u.role==='root') h+=rootBadge(); return h; }
 function isRoot(){ return me && me.role==='root'; }
