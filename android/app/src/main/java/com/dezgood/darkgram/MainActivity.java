@@ -7,30 +7,35 @@ import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.KeyEvent;
-import android.view.View;
-import android.webkit.*;
-import android.widget.Toast;
+import android.webkit.GeolocationPermissions;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
 
-import androidx.annotation.Nullable;
-import androidx.appcompat.app.AppCompatActivity;
+/**
+ * Тонкая обёртка Darkgram в WebView.
+ * Адрес по умолчанию — продакшн-сервер; локальный сервер указывается как LAN IP.
+ */
+public class MainActivity extends Activity {
 
-public class MainActivity extends AppCompatActivity {
-
-    // Адрес мессенджера. Локальный сервер — LAN IP компьютера:
-    // например http://192.168.1.10:3000/ (localhost с телефона недоступен).
     private static final String START_URL = "https://darkgram-v1.onrender.com/";
+    private static final String HOME_HOST = "darkgram-v1.onrender.com";
+    private static final int FILE_REQ = 1001;
 
     private WebView web;
     private ValueCallback<Uri[]> filePathCallback;
-    private static final int FILE_REQ = 1001;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
-    protected void onCreate(@Nullable Bundle savedInstanceState) {
+    protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
         web = new WebView(this);
         setContentView(web);
+
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
@@ -43,7 +48,6 @@ public class MainActivity extends AppCompatActivity {
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
 
-        // Разрешаем геолокацию и загрузку файлов (аватар/баннер)
         web.setWebChromeClient(new WebChromeClient() {
             @Override
             public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback cb) {
@@ -51,12 +55,14 @@ public class MainActivity extends AppCompatActivity {
             }
 
             @Override
-            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
-                if (filePathCallback != null) filePathCallback.onReceiveValue(null);
+            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback,
+                                             FileChooserParams params) {
+                if (filePathCallback != null) {
+                    filePathCallback.onReceiveValue(null);
+                }
                 filePathCallback = callback;
                 try {
-                    Intent i = params.createIntent();
-                    startActivityForResult(i, FILE_REQ);
+                    startActivityForResult(params.createIntent(), FILE_REQ);
                     return true;
                 } catch (Exception e) {
                     filePathCallback = null;
@@ -69,16 +75,16 @@ public class MainActivity extends AppCompatActivity {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
                 Uri u = req.getUrl();
-                String sch = u.getScheme() == null ? "" : u.getScheme();
-                // Внешние ссылки — в системный браузер
-                if (!sch.equals("http") && !sch.equals("https")) {
-                    try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (Exception ignored) {}
+                String scheme = u.getScheme() == null ? "" : u.getScheme();
+                if (!scheme.equals("http") && !scheme.equals("https")) {
+                    try {
+                        startActivity(new Intent(Intent.ACTION_VIEW, u));
+                    } catch (Exception ignored) {
+                    }
                     return true;
                 }
-                // Наш сайт — внутри WebView
                 String host = u.getHost() == null ? "" : u.getHost();
-                if (host.equals("darkgram-v1.onrender.com") || host.equals("localhost")) return false;
-                return true;
+                return !(host.equals(HOME_HOST) || host.equals("localhost"));
             }
 
             @Override
@@ -91,17 +97,19 @@ public class MainActivity extends AppCompatActivity {
     }
 
     @Override
-    protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         if (requestCode == FILE_REQ) {
             if (filePathCallback != null) {
                 Uri[] result = null;
-                if (resultCode == Activity.RESULT_OK && data != null) {
+                if (resultCode == RESULT_OK && data != null) {
                     if (data.getClipData() != null) {
                         int n = data.getClipData().getItemCount();
                         result = new Uri[n];
-                        for (int i = 0; i < n; i++) result[i] = data.getClipData().getItemAt(i).getUri();
+                        for (int i = 0; i < n; i++) {
+                            result[i] = data.getClipData().getItemAt(i).getUri();
+                        }
                     } else if (data.getData() != null) {
-                        result = new Uri[]{ data.getData() };
+                        result = new Uri[]{data.getData()};
                     }
                 }
                 filePathCallback.onReceiveValue(result);
@@ -123,7 +131,9 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
-        if (web != null) web.destroy();
+        if (web != null) {
+            web.destroy();
+        }
         super.onDestroy();
     }
 }
