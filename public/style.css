@@ -55,7 +55,7 @@ form{display:none}form.active{display:block}
 .avatar img{width:100%;height:100%;object-fit:cover}
 /* Рамка на аватарку: кольцо поверх фото, центр прозрачный */
 .avatar.has-frame{position:relative;overflow:visible}
-.avatar.has-frame::after{content:"";position:absolute;inset:-9%;border-radius:50%;
+.avatar.has-frame::after{content:"";position:absolute;inset:-22%;border-radius:50%;
   background:var(--frame-src) center/contain no-repeat;pointer-events:none;
   filter:drop-shadow(0 2px 6px rgba(0,0,0,.45));z-index:2}
 .avatar.has-frame img,
@@ -63,8 +63,8 @@ form{display:none}form.active{display:block}
 .avatar.has-frame img{border-radius:50%;overflow:hidden;position:relative;z-index:1}
 /* VIP-аватарка weinky: лёгкое радужное свечение по кругу */
 .avatar.vip-ava{box-shadow:0 0 0 2px rgba(251,191,36,.55),0 0 10px rgba(167,139,250,.45)}
-.avatar-edit.has-frame{position:relative}
-.avatar-edit.has-frame::after{content:"";position:absolute;inset:-9%;border-radius:50%;
+.avatar-edit.has-frame{position:relative;overflow:visible}
+.avatar-edit.has-frame::after{content:"";position:absolute;inset:-22%;border-radius:50%;
   background:var(--frame-src) center/contain no-repeat;pointer-events:none;
   filter:drop-shadow(0 2px 6px rgba(0,0,0,.45));z-index:2}
 /* VIP-ник: жирный + радужное мигание + корона (только weinky) */

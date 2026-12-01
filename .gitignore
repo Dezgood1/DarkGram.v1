@@ -9,3 +9,6 @@ reset-password.js
 e2e-voice.js
 dbgout.txt
 dbgerr.txt
+
+tools/
+
