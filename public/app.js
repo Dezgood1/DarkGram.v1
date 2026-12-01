@@ -257,6 +257,7 @@ function setAdminMode(v){
   $('#tabUsers').classList.toggle('active',v);
   $('#chatList').style.display=v?'none':'block';
   $('#userList').style.display=v?'block':'none';
+  const as=$('#adminStats'); if(as){ as.style.display=v?'grid':'none'; if(!v)as.innerHTML=''; }
   $('#addBtn').style.display=v?'none':'flex';
   if(v) loadAdminUsers();
 }
@@ -281,8 +282,31 @@ function highlight(text,q){
   const before=text.slice(Math.max(0,i-40),i), hit=text.slice(i,i+q.length), after=text.slice(i+q.length,i+q.length+80);
   return (cut?'…':'')+esc(before)+'<mark>'+esc(hit)+'</mark>'+esc(after);
 }
+/* ---------- Статистика для root ---------- */
+function renderAdminStats(){
+  const box=$('#adminStats');
+  if(!box) return;
+  socket.emit('admin stats',(r)=>{
+    if(!r||!r.ok){ box.style.display='none'; return; }
+    const s=r.stats||{};
+    box.style.display='grid';
+    box.className='admin-stats';
+    const cells=[
+      ['Пользователей',s.users],
+      ['Сейчас в сети',s.onlineNow],
+      ['Сообщений всего',s.msgTotal],
+      ['Сообщений за сутки',s.msgDay],
+      ['Групп',s.groups],
+      ['С аватаркой',s.avatars],
+    ];
+    box.innerHTML=cells.map(([k,v])=>
+      '<div class="as-cell"><div class="as-val">'+(v==null?'—':esc(String(v)))+'</div><div class="as-lab">'+esc(k)+'</div></div>'
+    ).join('');
+  });
+}
 function renderAdminUsers(){
   if(!adminMode)return;
+  try{ renderAdminStats(); }catch(e){}
   const q=($('#search').value||'').trim().toLowerCase().replace(/^@/,'');
   const list=$('#userList'); list.innerHTML='';
   const shown=adminUsers.filter(u=>!q||u.name.toLowerCase().includes(q)||u.username.includes(q));
