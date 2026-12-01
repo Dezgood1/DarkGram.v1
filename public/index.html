@@ -12,7 +12,7 @@
 <link rel="icon" type="image/svg+xml" href="/icon.svg">
 <link rel="apple-touch-icon" href="/icon.svg">
 <title>Darkgram</title>
-<link rel="stylesheet" href="/style.css?v=24">
+<link rel="stylesheet" href="/style.css?v=25">
 <link rel="stylesheet" href="/glass.css?v=4">
 </head>
 <body>
@@ -207,6 +207,11 @@
         <span class="sc-row-txt"><b>Мой профиль</b><small>Аватар, рамка, имя, о себе</small></span>
         <span class="sc-arrow">›</span>
       </button>
+      <button class="sc-row" data-sc="custom">
+        <span class="sc-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 9.6 4.4 6.3 4l-.9 3.2L2.6 9l1.4 3-1.4 3 2.8 1.8.9 3.2 3.3-.4L12 22l2.4-2.4 3.3.4.9-3.2 2.8-1.8-1.4-3 1.4-3-2.8-1.8-.9-3.2-3.3.4z"/></svg></span>
+        <span class="sc-row-txt"><b>Персонализация</b><small>Радуга, корона, верификация</small></span>
+        <span class="sc-arrow">›</span>
+      </button>
       <button class="sc-row" data-sc="security">
         <span class="sc-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span>
         <span class="sc-row-txt"><b>Безопасность</b><small>2FA и активные устройства</small></span>
@@ -254,15 +259,6 @@
           <p class="hint">Выберите рамку — она будет видна всем в чатах и в списке</p>
         </div>
         <div class="field">
-          <label>Оформление ника</label>
-          <div class="my-ns" id="myNs">
-            <div class="my-ns-prev" id="myNsPrev">…</div>
-            <div class="my-ns-colors" id="myNsColors"></div>
-            <label class="my-ns-crown"><input type="checkbox" id="myNsCrown"><span>Корона (ADMIN)</span></label>
-          </div>
-          <p class="hint">Выберите цвет ника — он будет виден всем. Корона показывает метку ADMIN.</p>
-        </div>
-        <div class="field">
           <label>@username</label>
           <input id="profUser" class="input" disabled>
           <p class="hint">@username изменить нельзя — по нему вас находят друзья</p>
@@ -271,6 +267,38 @@
           <button class="btn-add" id="profileSave">Сохранить</button>
         </div>
         <p class="err" id="profErr"></p>
+      </section>
+
+      <!-- Персонализация -->
+      <section class="sc-panel" data-sc-panel="custom">
+        <div class="sc-back" data-sc-back>‹ Назад</div>
+        <h4>Персонализация</h4>
+        <div class="my-ns-prev" id="myNsPrev">…</div>
+        <p class="hint" style="margin:8px 0 14px">Так ваш ник видят другие в чатах, списке и профиле</p>
+        <div class="field">
+          <label>Оформление ника</label>
+          <label class="my-ns-crown"><input type="checkbox" id="myNsRainbow"><span>🌈 Радужный ник</span></label>
+          <div class="my-ns-colors" id="myNsColors"></div>
+          <p class="hint">Выберите цвет ника (радуга перекрывает цвет)</p>
+        </div>
+        <div class="field">
+          <label>Значки</label>
+          <label class="my-ns-crown"><input type="checkbox" id="myNsCrown"><span>👑 Корона (ADMIN)</span></label>
+          <label class="my-ns-crown"><input type="checkbox" id="myNsVerified"><span>✔ Верификация</span></label>
+          <p class="hint">Корона показывает метку ADMIN, галочка — метку «Верифицирован» при наведении</p>
+        </div>
+        <div class="field">
+          <label>Баннер профиля</label>
+          <div class="banner-edit">
+            <div class="banner-prev" id="cpBannerPrev"></div>
+            <button class="banner-btn" id="cpBannerBtn">Загрузить баннер (GIF/PNG)</button>
+          </div>
+          <p class="hint">Анимированный GIF тоже подойдёт — баннер видят все в вашем профиле</p>
+        </div>
+        <div class="modal-btns">
+          <button class="btn-add" id="myNsSave">Сохранить</button>
+        </div>
+        <p class="err" id="myNsErr"></p>
       </section>
 
       <!-- Безопасность -->
@@ -380,7 +408,7 @@
     });
   }
 </script>
-<script src="/app.js?v=32"></script>
+<script src="/app.js?v=39"></script>
 <script src="/features/emoji.js?v=3"></script>
 <script src="/features/pwa.js?v=1"></script>
 <script src="/features/voice.js?v=7"></script>

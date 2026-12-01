@@ -227,9 +227,10 @@ function publicUser(u) {
     lastSeen: u.lastSeen || null,
     verified: !!u.verified,
     role: u.role === 'root' ? 'root' : null,
-    /* Выданный админом ник: цвет (hex) и корона */
+    /* Оформление ника: цвет (hex), корона, радуга */
     nickColor: u.nickColor || '',
     crown: !!u.crown,
+    rainbow: !!u.rainbow,
   };
 }
 
@@ -931,7 +932,7 @@ io.on('connection', (socket) => {
     }
   });
 
-  socket.on('profile update', async ({ name, bio, frame, nickColor, crown }, cb) => {
+  socket.on('profile update', async ({ name, bio, frame, nickColor, crown, rainbow, verified }, cb) => {
     try {
       const me = await userByToken(socket.data.token);
       if (!me) return cb && cb({ ok: false, error: 'Сначала войдите' });
@@ -957,6 +958,9 @@ io.on('connection', (socket) => {
         patch.nickColor = c;
       }
       if (crown !== undefined) patch.crown = !!crown;
+      /* Радужный ник и галочка верификации — тоже самообслуживание из «Персонализации» */
+      if (rainbow !== undefined) patch.rainbow = !!rainbow;
+      if (verified !== undefined) patch.verified = !!verified;
       await db.collection('users').updateOne({ _id: me._id }, { $set: patch });
       const fresh = await db.collection('users').findOne({ _id: me._id });
       broadcastProfile(fresh);
