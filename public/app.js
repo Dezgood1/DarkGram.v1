@@ -815,11 +815,28 @@ function openChat(username,scrollId){
   if(window.DG && typeof window.DG.decryptAll==='function'){
     try{ window.DG.decryptAll(); }catch(e){}
   }
-  if(username===BROADCAST){
-    socket.emit('open broadcast',(res)=>{ if(res&&res.ok){store[BROADCAST]=res.messages;renderMessages(scrollId);} });
-  } else {
-    socket.emit('open chat',username,(res)=>{ if(res&&res.ok){store[username]=res.messages;renderMessages(scrollId);} });
+  /* Если ответ не пришёл или пришла ошибка — это не «пустой чат», а сбой
+     связи/сессии. Молча оставлять пустую ленту нельзя: пробуем тихо
+     восстановить сессию и перезапросить историю один раз. */
+  function openHistory(attempt){
+    const done=(res)=>{
+      if(res&&res.ok){ store[username]=res.messages||[]; if(active===username) renderMessages(scrollId); return; }
+      if(attempt<1 && res&&/войд|сесси/i.test(String(res.error||''))){
+        const tk=token||localStorage.getItem(TOKEN_KEY)||'';
+        if(tk){
+          socket.emit('auto login',{token:tk},(r)=>{
+            if(r&&r.ok){ token=r.token||tk; localStorage.setItem(TOKEN_KEY,token); openHistory(attempt+1); }
+          });
+          return;
+        }
+      }
+      /* Реальная ошибка — показываем, а не делаем вид, что лента пустая */
+      if(res&&res.error) dgAlert(res.error);
+    };
+    if(username===BROADCAST) socket.emit('open broadcast',done);
+    else socket.emit('open chat',username,done);
   }
+  openHistory(0);
 }
 function actionBtn(title,paths,onClick){
   const b=document.createElement('button'); b.className='act-btn'; b.title=title;
@@ -1921,7 +1938,7 @@ function renderMessages(scrollToId){
     if(m.img){const img=document.createElement('img');img.src=m.img;img.onclick=()=>window.open(m.img,'_blank');bub.appendChild(img);}
     /* Голосовое: пузырь может быть без текста. Ставим маркер — его
        подхватит voice.js и заменит на плеер (метка не видна). */
-    if(m.voice && !m.text && !m.img){
+    if(m.voice){
       const span=document.createElement('span');span.className='dg-voice-hint';
       span.textContent='🎤';bub.appendChild(span);
     }
