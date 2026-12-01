@@ -33,8 +33,31 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
+        /* Оболочка в цвет темы, без белой вспышки */
+        getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0xFF14121C));
+        if (android.os.Build.VERSION.SDK_INT >= 21) {
+            getWindow().setStatusBarColor(0xFF14121C);
+            getWindow().setNavigationBarColor(0xFF14121C);
+        }
+
+        /* WebView не должен лезть под статус-бар: сайт сам рисует свою шапку */
+        if (android.os.Build.VERSION.SDK_INT >= 21) {
+            getWindow().setFlags(
+                android.view.WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS,
+                android.view.WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS
+            );
+            getWindow().setStatusBarColor(0xFF14121C);
+        }
+
         web = new WebView(this);
-        setContentView(web);
+        android.widget.FrameLayout root = new android.widget.FrameLayout(this);
+        root.setBackgroundColor(0xFF14121C);
+        root.setFitsSystemWindows(true);
+        root.setPadding(0, getStatusBarHeight(), 0, 0);
+        root.addView(web, new android.widget.FrameLayout.LayoutParams(
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT));
+        setContentView(root);
 
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -118,6 +141,13 @@ public class MainActivity extends Activity {
             return;
         }
         super.onActivityResult(requestCode, resultCode, data);
+    }
+
+    /** Высота строки статуса — чтобы WebView не рисовал под ней шапку чата. */
+    private int getStatusBarHeight() {
+        int id = getResources().getIdentifier("status_bar_height", "dimen", "android");
+        if (id > 0) return getResources().getDimensionPixelSize(id);
+        return (int) (24 * getResources().getDisplayMetrics().density);
     }
 
     @Override

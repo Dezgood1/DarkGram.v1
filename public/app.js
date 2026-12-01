@@ -1569,20 +1569,45 @@ function paintMyNickStyle(){
   if(ver) ver.addEventListener('change',()=>{ myNsVerified=ver.checked; paintMyNickStyle(); });
   /* Кнопка «Сохранить» в «Персонализации» — применяет всё сразу */
   const saveBtn=$('#myNsSave');
+  /* Сокет на телефоне после сворачивания приложения переподключается и теряет
+     авторизацию — перед сохранением тихо восстанавливаем сессию по токену. */
+  function ensureSocketAuth(cb){
+    const tk=token||localStorage.getItem(TOKEN_KEY)||'';
+    if(!tk) return cb(false);
+    const send=()=>socket.emit('auto login',{token:tk},(r)=>{
+      if(r&&r.ok){ if(r.me) me=Object.assign({},me,r.me); token=r.token||tk; localStorage.setItem(TOKEN_KEY,token); cb(true); }
+      else cb(false);
+    });
+    if(socket.connected) send();
+    else socket.once('connect',send);
+  }
   if(saveBtn) saveBtn.onclick=()=>{
     const errEl=$('#myNsErr'); if(errEl) errEl.textContent='';
     saveBtn.disabled=true;
-    socket.emit('profile update',{name:me.name,bio:me.bio||'',nickColor:myNsColor,crown:myNsCrown,
-      rainbow:myNsRainbow,verified:myNsVerified},(res)=>{
-      saveBtn.disabled=false;
-      if(res&&res.ok){
-        me=Object.assign({},me,{nickColor:myNsColor,crown:myNsCrown,rainbow:myNsRainbow,verified:myNsVerified});
-        renderMeName(); setAvatar($('#meAva'),me);
-        try{ paintSettingsHeader(); }catch(e){}
-        try{ paintMyNickStyle(); }catch(e){}
-        try{ loadChats(); }catch(e){}
-      } else if(errEl) errEl.textContent=(res&&res.error)||'Не удалось сохранить оформление';
-      else dgAlert((res&&res.error)||'Не удалось сохранить оформление');
+    const payload={name:me.name,bio:me.bio||'',nickColor:myNsColor,crown:myNsCrown,rainbow:myNsRainbow,verified:myNsVerified};
+    let done=false;
+    ensureSocketAuth((ok)=>{
+      if(done) return; 
+      if(!ok){
+        saveBtn.disabled=false;
+        if(errEl) errEl.textContent='Сессия истекла — войдите заново';
+        return;
+      }
+      socket.timeout(12000).emit('profile update',payload,(err,res)=>{
+        done=true;
+        saveBtn.disabled=false;
+        if(err||!res){
+          if(errEl) errEl.textContent='Сервер не ответил — попробуйте ещё раз';
+          return;
+        }
+        if(res.ok){
+          me=Object.assign({},me,{nickColor:myNsColor,crown:myNsCrown,rainbow:myNsRainbow,verified:myNsVerified});
+          renderMeName(); setAvatar($('#meAva'),me);
+          try{ paintSettingsHeader(); }catch(e){}
+          try{ paintMyNickStyle(); }catch(e){}
+          try{ loadChats(); }catch(e){}
+        } else if(errEl) errEl.textContent=(res&&res.error)||'Не удалось сохранить оформление';
+      });
     });
   };
 })();

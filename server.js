@@ -954,7 +954,10 @@ io.on('connection', (socket) => {
       /* Свой ник-стиль: цвет из палитры + корона (как у @weinky) */
       if (nickColor !== undefined) {
         const c = String(nickColor || '').trim().toLowerCase();
-        if (!NICK_COLORS.includes(c)) return cb && cb({ ok: false, error: 'Недопустимый цвет' });
+        /* Пустая строка = «без цвета», это допустимо, иначе палитра без сброса */
+        if (c && !NICK_COLORS.includes(c) && !c.startsWith('#')) {
+          return cb && cb({ ok: false, error: 'Недопустимый цвет' });
+        }
         patch.nickColor = c;
       }
       if (crown !== undefined) patch.crown = !!crown;

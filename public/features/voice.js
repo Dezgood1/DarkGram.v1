@@ -127,7 +127,16 @@
 
   function pickMime(){
     if(!window.MediaRecorder||!MediaRecorder.isTypeSupported)return '';
-    const list=['audio/webm;codecs=opus','audio/webm','audio/mp4','audio/ogg;codecs=opus'];
+    /* Приоритет — mp4/aac: его понимает и старый Android WebView,
+       и Safari/iOS. WebM/opus оставляем как запасной на десктопе. */
+    const list=[
+      'audio/mp4;codecs=mp4a.40.2',
+      'audio/mp4',
+      'audio/aac',
+      'audio/webm;codecs=opus',
+      'audio/webm',
+      'audio/ogg;codecs=opus'
+    ];
     for(const m of list) if(MediaRecorder.isTypeSupported(m)) return m;
     return '';
   }
@@ -165,21 +174,16 @@
     try{ rec.stop(); }catch(e){ finishRec(); }
   }
 
-    async function uploadAudio(blob,ext){
+  async function uploadAudio(blob,ext){
     const token=localStorage.getItem('darkgram_token')||'';
-    const tries=[
-      ['/upload-audio','audio'],
-      ['/upload','image']   /* запасной вариант */
-    ];
-    for(const [url,field] of tries){
-      try{
-        const fd=new FormData();
-        fd.append('token',token); fd.append(field,blob,'voice'+ext);
-        const r=await fetch(url,{method:'POST',body:fd});
-        const j=await r.json();
-        if(j&&j.ok&&j.file)return j.file;
-      }catch(e){}
-    }
+    const fd=new FormData();
+    fd.append('token',token); fd.append('audio',blob,'voice'+ext);
+    try{
+      const r=await fetch('/upload-audio',{method:'POST',body:fd});
+      const j=await r.json();
+      if(j&&j.ok&&j.file)return j.file;
+    }catch(e){}
+    /* Сервер аудио не принял — вернём null, отправим data-URL прямо в сообщении. */
     return null;
   }
 
@@ -307,20 +311,76 @@
     }
     return null;
   }
+  /* WebView на Android не умеет декодировать webm/opus из <audio>.
+     Конвертируем в PCM/WAV через WebAudio — этот формат играет везде. */
+  const wavCache=new Map();
+  function toWavUrl(src){
+    if(wavCache.has(src))return Promise.resolve(wavCache.get(src));
+    const AC=window.AudioContext||window.webkitAudioContext;
+    if(!AC)return Promise.reject(new Error('no webaudio'));
+    return fetch(src).then(r=>r.arrayBuffer()).then(buf=>{
+      const ctx=new AC();
+      return ctx.decodeAudioData(buf).then(audio=>{
+        const ch=audio.numberOfChannels, len=audio.length;
+        const chans=[];
+        for(let i=0;i<ch;i++)chans.push(audio.getChannelData(i));
+        const out=new DataView(new ArrayBuffer(44+len*ch*2));
+        const w=(o,s)=>{ for(let i=0;i<s.length;i++)out.setUint8(o+i,s.charCodeAt(i)); };
+        w(0,'RIFF'); out.setUint32(4,36+len*ch*2,true); w(8,'WAVEfmt ');
+        out.setUint32(16,16,true); out.setUint16(20,1,true); out.setUint16(22,ch,true);
+        out.setUint32(24,audio.sampleRate,true); out.setUint32(28,audio.sampleRate*ch*2,true);
+        out.setUint16(32,ch*2,true); out.setUint16(34,16,true);
+        w(36,'data'); out.setUint32(40,len*ch*2,true);
+        let off=44;
+        for(let i=0;i<len;i++){
+          for(let c=0;c<ch;c++){
+            let s=Math.max(-1,Math.min(1,chans[c][i]));
+            out.setInt16(off,s<0?s*0x8000:s*0x7fff,true); off+=2;
+          }
+        }
+        try{ ctx.close(); }catch(e){}
+        const blob=new Blob([out.buffer],{type:'audio/wav'});
+        const url=URL.createObjectURL(blob);
+        wavCache.set(src,url);
+        return url;
+      });
+    });
+  }
+
+  function playFail(){
+    const err=audioEl&&audioEl.error;
+    const codes={1:'воспроизведение прервано',2:'ошибка сети',3:'не удалось декодировать аудио',4:'формат не поддерживается'};
+    const why=err&&codes[err.code]?codes[err.code]:'ошибка воспроизведения';
+    const cur=playingId?wrapOf(playingId):null;
+    if(cur)setBtn(cur,true);
+    playingId=null;
+    toast('Не удалось проиграть: '+why);
+  }
   function togglePlay(id,src,wrap){
     if(playingId===id&&audioEl&&!audioEl.paused){ audioEl.pause(); playingId=null; setBtn(wrap,true); return; }
     if(!audioEl){
       audioEl=new Audio();
       audioEl.preload='metadata';
-      /* Диагностика: если браузер не смог декодировать — показываем причину, а не молчим */
+      /* Если браузер не смог декодировать (webm/opus в WebView) —
+         один раз пробуем WAV через WebAudio, иначе показываем причину. */
       audioEl.addEventListener('error',()=>{
-        const err=audioEl.error;
-        const codes={1:'воспроизведение прервано',2:'ошибка сети',3:'не удалось декодировать аудио',4:'формат не поддерживается'};
-        const why=err&&codes[err.code]?codes[err.code]:'ошибка воспроизведения';
-        const cur=playingId?wrapOf(playingId):null;
-        if(cur)setBtn(cur,true);
-        playingId=null;
-        toast('Не удалось проиграть: '+why);
+        const curSrc=audioEl.dataset.dgSrc||'';
+        if(curSrc && !audioEl.dataset.dgTriedWav && /^blob:|^data:|^https?:|^\//.test(curSrc)){
+          audioEl.dataset.dgTriedWav='1';
+          toWavUrl(curSrc).then(url=>{
+            audioEl.src=url;
+            audioEl.playbackRate=speedRate;
+            audioEl.play().catch(()=>{});
+          }).catch(playFail);
+          return;
+        }
+        playFail();
+      });
+      audioEl.addEventListener('loadedmetadata',()=>{
+        /* нативное декодирование удалось — спрячем WAV-фолбэк из состояния */
+        delete audioEl.dataset.dgTriedWav;
+        const spd=wrap&&wrap.querySelector('.dg-vspeed');
+        if(spd) spd.style.display='';
       });
       audioEl.addEventListener('timeupdate',()=>{
         if(playingId&&audioEl.duration){
@@ -347,9 +407,10 @@
       const prev=wrapOf(playingId);
       if(prev){ setBtn(prev,true); paint(playingId,0); setTime(prev,0,audioEl.duration); }
     }
-    audioEl.src=src; playingId=id; setBtn(wrap,false); paint(id,0);
+    audioEl.src=src; audioEl.dataset.dgSrc=src; delete audioEl.dataset.dgTriedWav;
+    playingId=id; setBtn(wrap,false); paint(id,0);
     audioEl.playbackRate=speedRate;
-    audioEl.play().catch(()=>{ toast('Не удалось воспроизвести'); });
+    audioEl.play().catch(()=>{ /* событие error обработает повтор через WAV */ });
   }
   /* скорость 1x → 1.5x → 2x */
   const SPEEDS=[1,1.5,2];
@@ -401,6 +462,9 @@
           if(playingId===id)setTime(wrap,audioEl?audioEl.currentTime:0,probe.duration);
         }
       },{once:true});
+      /* webm/opus в старом WebView не декодируется — тогда длительность
+         не показываем, но плеер не трогаем: он сам переключится на WAV. */
+      probe.addEventListener('error',()=>{}, {once:true});
       probe.src=src;
     }
     return wrap;
@@ -428,6 +492,20 @@
     if(typeof m.voice==='string'&&m.voice)return m.voice;
     return null;
   }
+  /* data:audio/... — это уже готовый data-URL, его можно отдать в <audio> как есть.
+     Но если сервер вернул сырой base64 без префикса — достраиваем MIME. */
+  function normalizeSrc(src,m){
+    if(!src)return null;
+    const s=String(src);
+    if(/^data:/.test(s)) return s;
+    if(/^blob:|^https?:|^\//.test(s)) return s;
+    /* длинная строка без схемы — почти наверняка base64 */
+    if(s.length>256 && /^[A-Za-z0-9+/=\s]+$/.test(s.slice(0,256))){
+      const mt=(m&&m.voiceMime)||'audio/mp4';
+      return 'data:'+mt+';base64,'+s.replace(/\s+/g,'');
+    }
+    return s;
+  }
 
   function enhance(){
     const box=$('#messages'); if(!box)return;
@@ -439,7 +517,7 @@
       const bub=row.querySelector('.bubble'); if(!bub)return;
       /* Сначала быстрый путь по активному чату, затем полный поиск по store. */
       const m=byId.get(id)||lookupMsg(id);
-      const src=srcOf(m);
+      const src=normalizeSrc(srcOf(m),m);
       // Маркер бывает не только в первом span (например, после <br> или внутри reply-quote)
       const allSpans=bub.querySelectorAll('span');
       let markerSpan=null;
