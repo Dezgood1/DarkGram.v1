@@ -1482,7 +1482,14 @@ function paintBannerInto(prev,emptyText){
   if(!inp) return;
   const btns=[$('#bannerPickBtn'), $('#cpBannerBtn')].filter(Boolean);
   if(!btns.length) return;
-  btns.forEach(b=>{ b.onclick=()=>inp.click(); });
+  /* Надёжный выбор файла: сначала нативный click, при запрете — dispatchEvent */
+  function openPicker(){
+    try{ inp.click(); }
+    catch(e){ inp.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,view:window})); }
+  }
+  btns.forEach(b=>{
+    b.addEventListener('click',(e)=>{ e.preventDefault(); openPicker(); });
+  });
   inp.addEventListener('change',async()=>{
     const f=inp.files[0]; inp.value='';
     if(!f) return;
