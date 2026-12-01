@@ -185,6 +185,7 @@ function publicUser(u) {
     name: u.name,
     bio: u.bio || '',
     avatar: u.avatar || null,
+    frame: u.frame || '',
     lastSeen: u.lastSeen || null,
     verified: !!u.verified,
     role: u.role === 'root' ? 'root' : null,
@@ -528,6 +529,7 @@ io.on('connection', (socket) => {
           username: u.username,
           name: u.name,
           avatar: u.avatar || null,
+          frame: u.frame || '',
           bio: u.bio || '',
           online: isOnline(u.username),
           lastSeen: u.lastSeen || null,
@@ -851,7 +853,7 @@ io.on('connection', (socket) => {
   });
 
   // ---------- Профиль ----------
-  socket.on('profile update', async ({ name, bio }, cb) => {
+  socket.on('profile update', async ({ name, bio, frame }, cb) => {
     try {
       const me = await userByToken(socket.data.token);
       if (!me) return cb && cb({ ok: false, error: 'Сначала войдите' });
@@ -862,7 +864,15 @@ io.on('connection', (socket) => {
         return cb && cb({ ok: false, error: 'Имя — от 2 до 30 символов' });
       }
       if (bio.length > 200) return cb && cb({ ok: false, error: '«О себе» — максимум 200 символов' });
-      await db.collection('users').updateOne({ _id: me._id }, { $set: { name, bio } });
+      const patch = { name, bio };
+      /* Рамка аватарки: только из белого списка и только встроенные пути */
+      if (frame !== undefined) {
+        const f = String(frame || '').trim();
+        const ALLOWED_FRAMES = ['', '/frames/frame_legend.png'];
+        if (!ALLOWED_FRAMES.includes(f)) return cb && cb({ ok: false, error: 'Неизвестная рамка' });
+        patch.frame = f;
+      }
+      await db.collection('users').updateOne({ _id: me._id }, { $set: patch });
       const fresh = await db.collection('users').findOne({ _id: me._id });
       broadcastProfile(fresh);
       cb({ ok: true, me: publicUser(fresh) });

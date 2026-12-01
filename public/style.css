@@ -53,6 +53,42 @@ form{display:none}form.active{display:block}
 .avatar{width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;
   font-weight:700;color:#fff;flex-shrink:0;background:#555;overflow:hidden}
 .avatar img{width:100%;height:100%;object-fit:cover}
+/* Рамка на аватарку: кольцо поверх фото, центр прозрачный */
+.avatar.has-frame{position:relative;overflow:visible}
+.avatar.has-frame::after{content:"";position:absolute;inset:-9%;border-radius:50%;
+  background:var(--frame-src) center/contain no-repeat;pointer-events:none;
+  filter:drop-shadow(0 2px 6px rgba(0,0,0,.45));z-index:2}
+.avatar.has-frame img,
+.avatar.has-frame{overflow:visible}
+.avatar.has-frame img{border-radius:50%;overflow:hidden;position:relative;z-index:1}
+/* VIP-аватарка weinky: лёгкое радужное свечение по кругу */
+.avatar.vip-ava{box-shadow:0 0 0 2px rgba(251,191,36,.55),0 0 10px rgba(167,139,250,.45)}
+.avatar-edit.has-frame{position:relative}
+.avatar-edit.has-frame::after{content:"";position:absolute;inset:-9%;border-radius:50%;
+  background:var(--frame-src) center/contain no-repeat;pointer-events:none;
+  filter:drop-shadow(0 2px 6px rgba(0,0,0,.45));z-index:2}
+/* VIP-ник: жирный + радужное мигание + корона (только weinky) */
+.vip-name{font-weight:800;display:inline-flex;align-items:baseline;gap:4px;
+  background:linear-gradient(90deg,#f87171,#fbbf24,#34d399,#38bdf8,#a78bfa,#f472b6,#f87171);
+  background-size:300% 100%;-webkit-background-clip:text;background-clip:text;
+  -webkit-text-fill-color:transparent;color:transparent;
+  animation:vipRainbow 3s linear infinite,vipPulse 1.6s ease-in-out infinite}
+.vip-name .vip-crown{-webkit-text-fill-color:initial;color:#fbbf24;flex-shrink:0;
+  filter:drop-shadow(0 0 4px rgba(251,191,36,.8));animation:vipCrown 2s ease-in-out infinite}
+@keyframes vipRainbow{from{background-position:0% 50%}to{background-position:300% 50%}}
+@keyframes vipPulse{0%,100%{opacity:1}50%{opacity:.62}}
+@keyframes vipCrown{0%,100%{transform:translateY(0) rotate(-4deg)}50%{transform:translateY(-2px) rotate(4deg)}}
+/* Выбор рамки аватарки в профиле */
+.frame-picker{display:flex;gap:10px;flex-wrap:wrap;margin-top:4px}
+.frame-opt{width:52px;height:52px;border-radius:50%;border:2px solid var(--border);background:var(--panel2);
+  display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;position:relative;
+  color:var(--muted);font-size:18px;transition:border-color .15s,transform .15s;overflow:hidden}
+.frame-opt img{width:100%;height:100%;object-fit:contain;border-radius:50%}
+.frame-opt:hover{border-color:var(--accent);transform:scale(1.05)}
+.frame-opt.sel{border-color:var(--accent-2);box-shadow:0 0 0 3px rgba(167,139,250,.25)}
+@media (prefers-reduced-motion:reduce){
+  .vip-name,.vip-name .vip-crown{animation:none}
+}
 .p-info{flex:1;min-width:0;display:flex;align-items:center;gap:6px}
 .p-name{font-weight:600;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .p-user{font-size:12px;color:var(--accent-2)}
@@ -98,7 +134,7 @@ form{display:none}form.active{display:block}
 .ch-name{font-weight:600;font-size:16px;display:flex;align-items:center;gap:7px;min-width:0}
 .ch-name>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ch-status{font-size:12px;color:var(--muted)}
-.ch-status.online{color:var(--green)}
+/* Зелёная точка статуса убрана */
 /* В канале вместо статуса — закреплённое сообщение */
 .ch-status.pinned-status{color:var(--accent-2);max-width:100%;overflow:hidden;
   text-overflow:ellipsis;white-space:nowrap}

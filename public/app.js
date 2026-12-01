@@ -98,9 +98,36 @@ function initial(n){ return (n||'?').trim().charAt(0).toUpperCase(); }
 function fmtTime(v){ if(!v) return ''; const d=new Date(v); if(isNaN(d.getTime())) return '';
   return d.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}); }
 function esc(s){ const d=document.createElement('div'); d.textContent=String(s==null?'':s); return d.innerHTML; }
+/* Спецэффекты ника: только для пользователя weinky */
+const VIP_USER='weinky';
+function isVip(u){ return String((u&&u.username)||u||'')===VIP_USER; }
+function vipCrownSvg(){
+  return '<svg class="vip-crown" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8l4 3 6-7 6 7 4-3-2 12H4z"/><path d="M4 20h16"/></svg>';
+}
+/* Обёртка ника: жирный + радужное мигание + корона (только weinky) */
+function vipName(html,txt){
+  if(!txt) return html;
+  return '<span class="vip-name">'+html+vipCrownSvg()+'</span>';
+}
+/* Ник: обычный или VIP-обёртка. u — пользователь/чат, name — готовый текст */
+function nameHtml(u,name){
+  const n=name==null?((u&&(u.name||u.username))||''):name;
+  return isVip(u)?vipName(esc(n),n):esc(n);
+}
+/* Свой ник в сайдбаре */
+function renderMeName(){
+  const el=$('#meName'); if(!el||!me) return;
+  el.innerHTML=nameHtml(me,me.name);
+}
 function setAvatar(el,u){
   if(!el)return;
   el.innerHTML='';
+  /* Рамка на аватарку (если задана у пользователя) */
+  const fr=u&&u.frame;
+  el.classList.toggle('has-frame',!!fr);
+  if(fr){ el.style.setProperty('--frame-src','url("'+fr+'")'); }
+  el.classList.toggle('vip-ava',isVip(u));
+  /* рамка задаётся атрибутом (значение с кавычками безопаснее через style) */
   if(u&&u.avatar){
     const img=document.createElement('img');
     img.alt=u.name||u.username||'';
@@ -223,7 +250,7 @@ function enter(r){
     document.dispatchEvent(new CustomEvent('darkgram:logged-in',{detail:{me:me}}));
   }catch(e){}
   $('#auth').style.display='none'; $('#app').classList.add('active');
-  $('#meName').textContent=me.name;
+  renderMeName();
   $('#meUser').textContent='@'+me.username;
   $('#meBadges').innerHTML=badgesFor(me);
   setAvatar($('#meAva'),me);
@@ -243,7 +270,7 @@ socket.on('presence',(p)=>{
 socket.on('profile updated',(u)=>{
   if(u.username===me.username){
     me=Object.assign({},me,u);
-    $('#meName').textContent=me.name;
+    renderMeName();
     $('#meBadges').innerHTML=badgesFor(me);
     setAvatar($('#meAva'),me);
     /* Если открыта модалка профиля — обновляем и большое превью */
@@ -489,7 +516,6 @@ function closeChat(){
   $('#chatWrap').classList.remove('active');
   $('#empty').style.display='flex';
   const app=$('#app'); if(app) app.classList.remove('mobile-chat-open');
-  const pb=$('#pinnedBar'); if(pb) pb.classList.remove('active');
   renderChats();
   try{ window.dispatchEvent(new Event('darkgram:chat-changed')); }catch(e){}
 }
@@ -510,8 +536,6 @@ function openChat(username,scrollId){
   if(window.DG && typeof window.DG.decryptAll==='function'){
     try{ window.DG.decryptAll(); }catch(e){}
   }
-  try{ loadPinned(username); }catch(e){}
-  try{ if(!pinnedCache[username]) pinnedCache[username]=[]; renderPinnedBar(); }catch(e){}
   if(username===BROADCAST){
     socket.emit('open broadcast',(res)=>{ if(res&&res.ok){store[BROADCAST]=res.messages;renderMessages(scrollId);} });
   } else {
@@ -521,23 +545,14 @@ function openChat(username,scrollId){
 function renderHeader(){
   const c=findChat(active); if(!c)return;
   setAvatar($('#chAva'),c);
-  $('#chName').innerHTML=esc(c.name);
+  $('#chName').innerHTML=nameHtml(c,c.name);
   $('#chBadges').innerHTML=badgesFor(c);
   const st=$('#chStatus');
   if(c.broadcast){
-    const pinned=(pinnedCache[active]||[])[0];
-    if(pinned){
-      const pwho=pinned.from===me.username?'Вы':whoIs(pinned.from);
-      const psnip=pinned.text?pinned.text:(pinned.img?'🖼 Картинка':'Файл');
-      st.textContent='Закреп: '+pwho+': '+psnip;
-      st.className='ch-status pinned-status';
-      st.style.cursor='pointer'; st.onclick=()=>jumpTo(pinned.id);
-    } else {
-      st.textContent='Официальный канал Darkgram';
-      st.className='ch-status'; st.style.cursor=''; st.onclick=null;
-    }
+    st.textContent='Официальный канал Darkgram';
+    st.className='ch-status'; st.style.cursor=''; st.onclick=null;
   }
-  else { st.textContent=c.online?'в сети':(c.lastSeen?'был(а) недавно':'не в сети'); st.className='ch-status'+(c.online?' online':''); st.style.cursor=''; st.onclick=null; }
+  else { st.textContent=c.online?'в сети':(c.lastSeen?'был(а) недавно':'не в сети'); st.className='ch-status'; st.style.cursor=''; st.onclick=null; }
   $('#delBtn').style.display=c.broadcast?'none':'block';
   alignHeaders();
 }
@@ -620,11 +635,6 @@ function renderMessages(scrollToId){
     acts.appendChild(actionBtn('Реакция','<path d="M21 11.5a8.4 8.4 0 0 1-8.5 8.3 8.7 8.7 0 0 1-3.9-.9L3 21l2.1-5.4a8.1 8.1 0 0 1-.9-3.7A8.4 8.4 0 0 1 12.5 3a8.4 8.4 0 0 1 8.5 8.5z"/><path d="M8.5 13a3.5 3.5 0 0 0 7 0"/><path d="M9 9h.01M15 9h.01"/>',(e,btn)=>{
       showReactPicker(m, (e&&e.currentTarget)||btn);
     }));
-    if(!isBc){
-      acts.appendChild(actionBtn(m.pinned?'Открепить':'Закрепить','<path d="M12 17v5"/><path d="M9 10.8V4h6v6.8l3 3.2H6z"/>',()=>{
-        togglePin(m);
-      }));
-    }
     col.appendChild(acts);
     if(Array.isArray(m.reactions)&&m.reactions.length){
       const chips=document.createElement('div');chips.className='chips';
@@ -791,51 +801,6 @@ function buildFileRow(m){
   return row;
 }
 
-/* ---------- Закреплённые сообщения ---------- */
-const pinnedCache={};
-function loadPinned(chat){
-  if(!chat) return;
-  socket.emit('pinned messages',{chat},(r)=>{
-    if(r&&r.ok){
-      pinnedCache[chat]=r.messages||[];
-      if(active===chat) renderPinnedBar();
-    }
-  });
-}
-/* Закрепить/открепить: мгновенно правим локальную плашку, потом сверяемся с сервером */
-function togglePin(m){
-  if(!m) return;
-  const willPin=!m.pinned;
-  m.pinned=willPin;
-  const chat=m.chatId||active;
-  if(!pinnedCache[chat]) pinnedCache[chat]=[];
-  const id=String(m._id);
-  pinnedCache[chat]=pinnedCache[chat].filter(x=>String(x.id)!==id);
-  if(willPin){
-    pinnedCache[chat].unshift({id:id,from:m.from,text:m.text||'',img:m.img||null,at:m.at});
-  }
-  if(active===chat){ renderPinnedBar(); renderMessages(); }
-  socket.emit('pin message',{id:m._id,pinned:willPin},(r)=>{
-    if(r&&!r.ok){ m.pinned=!willPin; dgAlert(r.error||'Не удалось закрепить'); }
-    if(active) loadPinned(active);
-  });
-}
-function renderPinnedBar(){
-  const bar=$('#pinnedBar'), txt=$('#pinnedText');
-  if(!bar||!txt) return;
-  const list=pinnedCache[active]||[];
-  if(!list.length){ bar.classList.remove('active'); txt.textContent=''; return; }
-  bar.classList.add('active');
-  const p=list[0];
-  const who=p.from===me.username?'Вы':whoIs(p.from);
-  const snip=p.text?p.text:(p.img?'🖼 Картинка':'Файл');
-  txt.textContent=who+': '+snip;
-  bar.title=(list.length>1?('Закреплённых: '+list.length+' · '):'')+'Перейти к сообщению';
-  bar.onclick=()=>{ if(active) jumpTo(p.id); };
-  /* В канале закреп показывается в статусе шапки — обновляем её */
-  try{ if(findChat(active)&&findChat(active).broadcast) renderHeader(); }catch(e){}
-}
-
 /* ---------- Упоминания @username ---------- */
 function decorateMentions(el){
   if(!el) return;
@@ -933,7 +898,6 @@ socket.on('message deleted',({id})=>{
   const msgs=store[active]||[];
   const i=msgs.findIndex(x=>x._id===id);
   if(i>=0){ msgs.splice(i,1); renderMessages(); }
-  if(active) loadPinned(active);
 });
 /* Реакции: обновляем локальное сообщение без перерисовки всей ленты */
 socket.on('message reaction',({id,reactions})=>{
@@ -944,17 +908,7 @@ socket.on('message reaction',({id,reactions})=>{
   }
   if(touched && (store[active]||[]).some(x=>x._id===id)) renderMessages();
 });
-/* Закрепление: обновляем флаг и плашку под аватаркой (мгновенно, без лишнего запроса) */
-socket.on('message pinned',({id,pinned})=>{
-  let found=null;
-  for(const k in store){
-    const m=(store[k]||[]).find(x=>x._id===id);
-    if(m){ m.pinned=!!pinned; found=m; break; }
-  }
-  if(active) loadPinned(active);
-  if((store[active]||[]).some(x=>x._id===id)) renderMessages();
-  else if(active) renderPinnedBar();
-});
+/* Закрепы убраны — событие от сервера просто игнорируем */
 socket.on('read chat',({by})=>{
   if(by===active&&store[active]){ let changed=false;
     for(const m of store[active]){ if(m.from===me.username&&!m.read){m.read=true;changed=true;} }
@@ -1132,6 +1086,7 @@ $('#profileBtn').onclick=()=>{
   if(!me)return;
   $('#profName').value=me.name; $('#profBio').value=me.bio||'';
   $('#profUser').value='@'+me.username; $('#profErr').textContent='';
+  try{ paintFramePicker(); }catch(e){}
   paintAvatarEdit();
   refreshSecurityPanel();
   $('#profileModal').classList.add('active');
@@ -1266,10 +1221,35 @@ function paintAvatarEdit(){
   else ae.textContent=initial(me.name);
   const cam=document.createElement('div'); cam.className='cam'; cam.innerHTML=camSvg();
   ae.appendChild(cam);
+  /* Рамка в превью профиля */
+  ae.classList.toggle('has-frame',!!me.frame);
+  if(me.frame) ae.style.setProperty('--frame-src','url("'+me.frame+'")');
+}
+/* Доступные рамки аватарки */
+const FRAMES=[{id:'',name:'Без рамки',src:''},{id:'legend',name:'Legend',src:'/frames/frame_legend.png'}];
+function paintFramePicker(){
+  const box=$('#framePicker'); if(!box) return;
+  box.innerHTML='';
+  for(const f of FRAMES){
+    const b=document.createElement('button');
+    b.type='button';
+    b.className='frame-opt'+( (me.frame||'')===f.src ? ' sel':'');
+    if(f.src){
+      const i=document.createElement('img'); i.src=f.src; i.alt=f.name; b.appendChild(i);
+    } else { b.textContent='∅'; }
+    b.title=f.name;
+    b.onclick=()=>{
+      socket.emit('profile update',{name:me.name,bio:me.bio||'',frame:f.src},(res)=>{
+        if(res&&res.ok){ me.frame=f.src; setAvatar($('#meAva'),me); paintAvatarEdit(); paintFramePicker(); try{loadChats();}catch(e){} }
+        else dgAlert((res&&res.error)||'Не удалось сохранить рамку');
+      });
+    };
+    box.appendChild(b);
+  }
 }
 $('#profileClose').onclick=()=>$('#profileModal').classList.remove('active');
 $('#profileSave').onclick=()=>{
-  socket.emit('profile update',{name:$('#profName').value,bio:$('#profBio').value},(res)=>{
+  socket.emit('profile update',{name:$('#profName').value,bio:$('#profBio').value,frame:me.frame||''},(res)=>{
     if(res&&res.ok){ $('#profileModal').classList.remove('active'); return; }
     const err=(res&&res.error)||'Ошибка';
     $('#profErr').textContent=err;
@@ -1329,8 +1309,10 @@ $('#logoutBtn').onclick=async()=>{
 };
 
 function plural(n,forms){const m10=n%10,m100=n%100;if(m10===1&&m100!==11)return forms[0];if(m10>=2&&m10<=4&&(m100<10||m100>=20))return forms[1];return forms[2];}
+/* Имя с короной для особых пользователей (текстовые места) */
+function vipRank(u){ return isVip(u)?' 👑':''; }
 function whoIs(u){
-  if(me&&u===me.username)return 'Вы';
+  if(me&&u===me.username)return 'Вы'+(isVip(me)?' 👑':'');
   const c=findChat(active);
   if(c&&c.group){const mm=(c.group.members||[]).find(x=>x.username===u);if(mm)return mm.name||u;}
   const cc=findChat(u);
@@ -1384,7 +1366,7 @@ function renderChats(){
     const body=document.createElement('div');body.className='ci-body';
     const top=document.createElement('div');top.className='ci-top';
     const nm=document.createElement('span');nm.className='ci-name';
-    nm.innerHTML=esc(c.name)+' '+badgesFor(c);
+    nm.innerHTML=nameHtml(c,c.name)+' '+badgesFor(c);
     const tm=document.createElement('span');tm.className='ci-time';
     tm.textContent=c.last?fmtTime(c.last.at):'';
     top.appendChild(nm);top.appendChild(tm);
@@ -1425,8 +1407,11 @@ function renderChats(){
         const body=document.createElement('div');body.className='ci-body';
         const top=document.createElement('div');top.className='ci-top';
         const nm=document.createElement('span');nm.className='ci-name';
-        const who=m.from===me.username?'Вы':whoIs(m.from);
-        nm.innerHTML=esc(who)+((findChat(other))?' '+badgesFor(c):'');
+        const isMine=m.from===me.username;
+        const chatUser=findChat(other);
+        const nameTxt=isMine?((me&&me.name)||me.username):((chatUser&&chatUser.name)||m.from);
+        const nmUser=isMine?me:chatUser;
+        nm.innerHTML=nameHtml(nmUser,nameTxt)+((chatUser)?' '+badgesFor(c):'');
         const tm=document.createElement('span');tm.className='ci-time';tm.textContent=fmtTime(m.at);
         top.appendChild(nm);top.appendChild(tm);
         const bottom=document.createElement('div');bottom.className='ci-bottom';
@@ -1449,7 +1434,7 @@ function renderChats(){
 function renderHeader(){
   const c=findChat(active);if(!c)return;
   setAvatar($('#chAva'),c);
-  $('#chName').innerHTML=esc(c.name);
+  $('#chName').innerHTML=nameHtml(c,c.name);
   $('#chBadges').innerHTML=badgesFor(c);
   const st=$('#chStatus');
   if(c.isGroup){
@@ -1460,26 +1445,10 @@ function renderHeader(){
     $('#chName').onclick=openGroupPanel;
     $('#delBtn').style.display=(c.group.owner===me.username||isRoot())?'block':'none';
   } else {
-    if(c.broadcast){
-      /* Канал: без зелёной точки. В статусе — закреплённое сообщение. */
-      const pinned=(pinnedCache[active]||[])[0];
-      if(pinned){
-        const pwho=pinned.from===me.username?'Вы':whoIs(pinned.from);
-        const psnip=pinned.text?pinned.text:(pinned.img?'🖼 Картинка':'Файл');
-        st.textContent='Закреп: '+pwho+': '+psnip;
-        st.className='ch-status pinned-status';
-        st.style.cursor='pointer';
-        st.onclick=()=>jumpTo(pinned.id);
-      } else {
-        st.textContent='Официальный канал Darkgram';
-        st.className='ch-status';
-        st.style.cursor='';st.onclick=null;
-      }
-    } else {
-      st.textContent=c.online?'в сети':(c.lastSeen?'был(а) недавно':'не в сети');
-      st.className='ch-status'+(c.online?' online':'');
-      st.style.cursor='';st.onclick=null;
-    }
+    st.textContent=c.broadcast?'Официальный канал Darkgram':(c.online?'в сети':(c.lastSeen?'был(а) недавно':'не в сети'));
+    /* Зелёная точка статуса убрана полностью — только текст. */
+    st.className='ch-status';
+    st.style.cursor='';st.onclick=null;
     $('#chName').style.cursor='';$('#chName').onclick=null;
     $('#delBtn').style.display=c.broadcast?'none':'block';
   }
@@ -1506,7 +1475,7 @@ function renderMessages(scrollToId){
     if(isGrp&&!mine&&prevFrom!==m.from){
       const mm=grpC&&grpC.group?(grpC.group.members||[]).find(x=>x.username===m.from):null;
       const sn=document.createElement('div');sn.className='msg-sender';
-      sn.textContent=(mm&&mm.name)||m.from;
+      sn.innerHTML=nameHtml({username:m.from},(mm&&mm.name)||m.from);
       col.appendChild(sn);
     }
     prevFrom=m.from;
@@ -1562,11 +1531,6 @@ function renderMessages(scrollToId){
     acts.appendChild(actionBtn('Реакция','<path d="M21 11.5a8.4 8.4 0 0 1-8.5 8.3 8.7 8.7 0 0 1-3.9-.9L3 21l2.1-5.4a8.1 8.1 0 0 1-.9-3.7A8.4 8.4 0 0 1 12.5 3a8.4 8.4 0 0 1 8.5 8.5z"/><path d="M8.5 13a3.5 3.5 0 0 0 7 0"/><path d="M9 9h.01M15 9h.01"/>',(e,btn)=>{
       showReactPicker(m, (e&&e.currentTarget)||btn);
     }));
-    if(!isBc){
-      acts.appendChild(actionBtn(m.pinned?'Открепить':'Закрепить','<path d="M12 17v5"/><path d="M9 10.8V4h6v6.8l3 3.2H6z"/>',()=>{
-        togglePin(m);
-      }));
-    }
     if(!mine){
       acts.appendChild(actionBtn('Пожаловаться','<path d="M4 21v-7a4 4 0 0 1 4-4h9"/><path d="M17 3l4 4-4 4"/>',async()=>{
         if(!(await dgConfirm('Отправить жалобу администратору на это сообщение?',{title:'Пожаловаться',okText:'Отправить'}))) return;

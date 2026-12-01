@@ -68,8 +68,7 @@
   .dot::after{content:"";position:absolute;inset:0;border-radius:50%;background:var(--green,#22c55e);
     animation:dgPulse 2s ease-out infinite}
   @keyframes dgPulse{0%{box-shadow:0 0 0 0 rgba(34,197,94,.5)}70%{box-shadow:0 0 0 6px rgba(34,197,94,0)}100%{box-shadow:0 0 0 0 rgba(34,197,94,0)}}
-  .ch-status.online::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;
-    background:var(--green,#22c55e);margin-right:6px;vertical-align:middle;box-shadow:0 0 0 3px rgba(34,197,94,.15)}
+  /* зелёная точка статуса убрана */
 
   /* быстрые действия в шапке */
   .dg-head-actions{display:flex;align-items:center;gap:2px;margin-left:auto;flex-shrink:0}
