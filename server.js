@@ -1464,3 +1464,58 @@ const SELF_URL = 'https://darkgram-v1.onrender.com';
 setInterval(() => {
   fetch(SELF_URL).catch(() => {});
 }, 10 * 60 * 1000); // каждые 10 минут
+
+/* ================== СЕРВЕРНЫЕ ФИЧИ: голосовые сообщения ================== */
+(function () {
+  const pendingVoice = new Map(); // username -> { voice, voiceDur } до вставки в базу
+
+  // msgOut: к тому, что вернёт оригинал, добавляем голосовые поля
+  const ORIG_MSGOUT = msgOut;
+  msgOut = function (doc) {
+    const o = ORIG_MSGOUT(doc);
+    try {
+      if (o && doc && typeof doc.voice === 'string') {
+        o.voice = doc.voice;
+        if (doc.voiceDur != null) o.voiceDur = doc.voiceDur;
+      }
+    } catch (e) {}
+    return o;
+  };
+
+  try {
+    require('./server-features/voice')({
+      app,
+      io,
+      getDb: () => db,
+      userByToken,
+      pendingVoice,
+      patchMessages: function () {
+        if (!db || db.__dgVoicePatched) return;
+        db.__dgVoicePatched = true;
+        const origCollection = db.collection.bind(db);
+        db.collection = function (name) {
+          const col = origCollection(name);
+          if (name === 'messages' && !col.__dgVoiceInject) {
+            col.__dgVoiceInject = true;
+            const origInsert = col.insertOne.bind(col);
+            col.insertOne = function (doc, ...rest) {
+              try {
+                if (doc && doc.from && pendingVoice.has(doc.from)) {
+                  const v = pendingVoice.get(doc.from);
+                  doc.voice = v.voice;
+                  if (v.voiceDur != null) doc.voiceDur = v.voiceDur;
+                  pendingVoice.delete(doc.from);
+                }
+              } catch (e) {}
+              return origInsert(doc, ...rest);
+            };
+          }
+          return col;
+        };
+      },
+    });
+    console.log('🎤 Серверный модуль voice подключён');
+  } catch (e) {
+    console.error('❌ server-features/voice не подключился:', e.message);
+  }
+})();

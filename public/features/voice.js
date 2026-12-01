@@ -162,17 +162,17 @@
     try{ rec.stop(); }catch(e){ finishRec(); }
   }
 
-  async function uploadAudio(blob,ext){
+    async function uploadAudio(blob,ext){
     const token=localStorage.getItem('darkgram_token')||'';
     const tries=[
-      ['audio','voice'+ext],
-      ['image','voice'+ext]   /* на случай, если сервер строго ждёт поле image */
+      ['/upload-audio','audio'],
+      ['/upload','image']   /* запасной вариант */
     ];
-    for(const [field,name] of tries){
+    for(const [url,field] of tries){
       try{
         const fd=new FormData();
-        fd.append('token',token); fd.append(field,blob,name);
-        const r=await fetch('/upload',{method:'POST',body:fd});
+        fd.append('token',token); fd.append(field,blob,'voice'+ext);
+        const r=await fetch(url,{method:'POST',body:fd});
         const j=await r.json();
         if(j&&j.ok&&j.file)return j.file;
       }catch(e){}
