@@ -5,7 +5,7 @@
    ============================================================ */
 'use strict';
 
-const CACHE = 'darkgram-v8';
+const CACHE = 'darkgram-v9';
 const SHELL = [
   '/',
   '/index.html',

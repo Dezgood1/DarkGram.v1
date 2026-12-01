@@ -90,6 +90,14 @@
   function sendVoice(src,dur){
     const chat=activeChat();
     if(!chat){ toast('Сначала откройте чат'); return; }
+    /* active может быть отображаемым именем — сервер ждёт username */
+    let to=chat;
+    try{
+      if(chat!==BROADCAST && !String(chat).startsWith(GP)){
+        const c=(typeof findChat==='function')?findChat(chat):null;
+        if(c&&c.username)to=c.username;
+      }
+    }catch(e){}
     if(!src){ toast('Не удалось подготовить аудио'); return; }
     const replyId=currentReplyId();
 
@@ -103,7 +111,7 @@
       /* группы и личка идут одним событием 'private message',
          в to передаётся либо username, либо 'group:<id>' */
       ev='private message';
-      obj={to:chat};
+      obj={to:to};
     }
     obj.text=MARKER;
     obj.voice=src;
@@ -124,6 +132,10 @@
 
   /* ---------- Запись ---------- */
   let rec=null, chunks=[], recStart=0, recTimer=null, pendingAction=null, stream=null;
+  /* Параллельная запись через WebAudio → WAV. Нужна потому, что MediaRecorder
+     в Android WebView пишет webm/opus, который сам WebView потом не играет.
+     Пишем сырой PCM и собираем wav-файл — он играет везде. */
+  let waCtx=null, waProc=null, waSrc=null, waChunks=[], waRate=44100, waTotal=0, waLimit=0;
 
   function pickMime(){
     if(!window.MediaRecorder||!MediaRecorder.isTypeSupported)return '';
@@ -147,6 +159,70 @@
     return '.webm';
   }
 
+  /* Старт параллельного PCM-захвата (WAV). Ошибки не фатальны:
+     если WebAudio недоступен, останется обычная запись MediaRecorder. */
+  function startWavCapture(s){
+    stopWavCapture(false);
+    try{
+      const AC=window.AudioContext||window.webkitAudioContext;
+      if(!AC)return;
+      waCtx=new AC();
+      waRate=waCtx.sampleRate||44100;
+      waSrc=waCtx.createMediaStreamSource(s);
+      /* ScriptProcessor — единственный вариант, который работает и в старом WebView */
+      waProc=waCtx.createScriptProcessor(4096,1,1);
+      waChunks=[];
+      waTotal=0;
+      waLimit=waRate*300;   /* те же 5 минут, что и MAX_MS */
+      waProc.onaudioprocess=(e)=>{
+        try{
+          if(waTotal>=waLimit)return;
+          const inp=e.inputBuffer.getChannelData(0);
+          waChunks.push(new Float32Array(inp));
+          waTotal+=inp.length;
+        }catch(err){}
+      };
+      /* onaudioprocess срабатывает только при подключении в цепочку.
+         Подключаем через глушитель: сигнал нужен для захвата, но не для
+         звука в динамик (иначе был бы «эхо»-микрофон). */
+      const mute=waCtx.createGain();
+      mute.gain.value=0;
+      waSrc.connect(waProc);
+      waProc.connect(mute);
+      mute.connect(waCtx.destination);
+    }catch(e){ stopWavCapture(false); }
+  }
+  function stopWavCapture(keep){
+    try{ if(waProc){ waProc.onaudioprocess=null; waProc.disconnect(); } }catch(e){}
+    try{ if(waSrc)waSrc.disconnect(); }catch(e){}
+    try{ if(waCtx&&waCtx.state!=='closed')waCtx.close(); }catch(e){}
+    waProc=null; waSrc=null; waCtx=null;
+    if(!keep)waChunks=[];
+  }
+  /* Собираем PCM в WAV-блоб (16 бит, моно). */
+  function wavBlobFromChunks(){
+    const chs=waChunks; waChunks=[];
+    if(!chs.length)return null;
+    let total=0;
+    for(const c of chs)total+=c.length;
+    if(!total)return null;
+    const buf=new DataView(new ArrayBuffer(44+total*2));
+    const w=(o,s)=>{ for(let i=0;i<s.length;i++)buf.setUint8(o+i,s.charCodeAt(i)); };
+    w(0,'RIFF'); buf.setUint32(4,36+total*2,true); w(8,'WAVEfmt ');
+    buf.setUint32(16,16,true); buf.setUint16(20,1,true); buf.setUint16(22,1,true);
+    buf.setUint32(24,waRate,true); buf.setUint32(28,waRate*2,true);
+    buf.setUint16(32,2,true); buf.setUint16(34,16,true);
+    w(36,'data'); buf.setUint32(40,total*2,true);
+    let off=44;
+    for(const c of chs){
+      for(let i=0;i<c.length;i++){
+        let s=Math.max(-1,Math.min(1,c[i]));
+        buf.setInt16(off,s<0?s*0x8000:s*0x7fff,true); off+=2;
+      }
+    }
+    return new Blob([buf.buffer],{type:'audio/wav'});
+  }
+
   async function startRec(){
     if(!navigator.mediaDevices||!window.MediaRecorder)return toast('Запись не поддерживается этим браузером');
     if(rec)return;
@@ -161,6 +237,8 @@
     rec.ondataavailable=e=>{ if(e.data&&e.data.size)chunks.push(e.data); };
     rec.onstop=()=>finishRec();
     rec.start(250); recStart=Date.now();
+    /* Параллельно пишем PCM → WAV: он играет и в старом Android WebView. */
+    startWavCapture(stream);
     showBar();
     recTimer=setInterval(()=>{
       const el=Date.now()-recStart;
@@ -193,23 +271,37 @@
     const action=pendingAction; pendingAction=null;
     if(stream){ stream.getTracks().forEach(t=>t.stop()); stream=null; }
     const r=rec; rec=null;
-    if(action!=='send'||!r||!chunks.length)return;
+    const rawType=r?((r.mimeType||'audio/webm').split(';')[0]):'audio/webm';
+    /* Сначала забираем PCM, пока контекст ещё жив. */
+    const wav=wavBlobFromChunks();
+    stopWavCapture(false);
+    if(action!=='send')return;
     const dur=(Date.now()-recStart)/1000; recStart=0;
     if(dur<0.5){ chunks=[]; return toast('Слишком короткая запись'); }
-    const blob=new Blob(chunks,{type:(r.mimeType||'audio/webm').split(';')[0]});
-    chunks=[];
+    /* WebView пишет webm/opus и сам его не играет — поэтому если удалось
+       захапать PCM, отправляем готовый WAV (его играет везде). */
+    const compChunks=chunks; chunks=[];
     /* Пустые/битые записи (несколько байт заголовка) не отправляем:
        иначе в ленте появляется вечный «проигрыватель без звука». */
-    if(!blob.size || blob.size<1024)return toast('Запись не получилась — попробуйте ещё раз');
-    const ext=extOf(r.mimeType||'');
+    /* WAV не сжимается: 1 сек моно 44.1 кГц ≈ 86 КБ, сервер принимает 2 МБ.
+       Если WAV по размеру не проходит — отправляем сжатый mp4/webm. */
+    let up=null, upExt='.webm';
+    if(wav && wav.size>=1024 && wav.size<=1.8*1024*1024){ up=wav; upExt='.wav'; }
+    else if(compChunks.length){
+      const cb=new Blob(compChunks,{type:rawType});
+      if(cb.size>=1024){ up=cb; upExt=extOf(rawType); }
+    }
+    if(!up)return toast('Запись не получилась — попробуйте ещё раз');
+    if(up.size>650000 && upExt!=='.wav' && up.size>1.9*1024*1024)return toast('Голосовое слишком длинное');
+    const finalUp=up, finalExt=upExt;
     (async()=>{
-      const file=await uploadAudio(blob,ext);
+      const file=await uploadAudio(finalUp,finalExt);
       if(file){ sendVoice(file,dur); return; }
       /* сервер не принял аудио — отправляем как base64 прямо в сообщении */
-      if(blob.size>650000)return toast('Голосовое слишком длинное для отправки');
+      if(finalUp.size>650000)return toast('Голосовое слишком длинное для отправки');
       const fr=new FileReader();
       fr.onload=()=>{ sendVoice(fr.result,dur); };
-      fr.readAsDataURL(blob);
+      fr.readAsDataURL(finalUp);
     })();
   }
 

@@ -276,7 +276,27 @@ function setAvatar(el,u){
     el.appendChild(img);
   } else el.textContent=initial((u&&(u.name||u.username))||'?');
 }
-function findChat(u){ return chats.find(c=>c.username===u); }
+/* Ищем чат по username, а если не нашли — по отображаемому имени.
+   Карточка профиля и список иногда передают name (wecaewa) вместо
+   username (asccax), и тогда open chat искал неверный chatId. */
+function findChat(u){
+  if(!u) return undefined;
+  let c=chats.find(c=>c.username===u);
+  if(c) return c;
+  const low=String(u).toLowerCase();
+  return chats.find(c=>(c.name||'').toLowerCase()===low || (c.username||'').toLowerCase()===low);
+}
+/* Открытие чата: если пришло отображаемое имя, приводим к username. */
+function resolveChatUser(u){
+  if(!u) return u;
+  if(String(u).startsWith('group:') || u===BROADCAST) return u;
+  const c=chats.find(c=>c.username===u);
+  if(c) return c.username;
+  const low=String(u).toLowerCase();
+  const byName=chats.find(c=>(c.name||'').toLowerCase()===low);
+  if(byName) return byName.username;
+  return u;
+}
 
 /* ---------- Карточка профиля (клик по нику/аве) ---------- */
 function openUserProfile(username){
@@ -799,6 +819,7 @@ function closeChat(){
   try{ window.dispatchEvent(new Event('darkgram:chat-changed')); }catch(e){}
 }
 function openChat(username,scrollId){
+  username=resolveChatUser(username);
   active=username; replyTo=null; updateReplyBar();
   try{ window.dispatchEvent(new Event('darkgram:chat-changed')); }catch(e){}
   $('#empty').style.display='none';
@@ -830,8 +851,10 @@ function openChat(username,scrollId){
           return;
         }
       }
-      /* Реальная ошибка — показываем, а не делаем вид, что лента пустая */
-      if(res&&res.error) dgAlert(res.error);
+      /* Реальная ошибка или пустой ответ — показываем, а не оставляем
+         пустую ленту без объяснения (раньше это выглядело как «пустой чат»). */
+      if(res&&res.error){ dgAlert(res.error); return; }
+      if(!res){ dgAlert('История не загрузилась — проверьте соединение'); }
     };
     if(username===BROADCAST) socket.emit('open broadcast',done);
     else socket.emit('open chat',username,done);

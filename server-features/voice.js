@@ -23,6 +23,7 @@ module.exports = function voiceModule({ app, io, getDb, userByToken, pendingVoic
     if (m.indexOf('mp4') >= 0) return '.m4a';
     if (m.indexOf('ogg') >= 0) return '.ogg';
     if (m.indexOf('mpeg') >= 0) return '.mp3';
+    if (m.indexOf('wav') >= 0) return '.wav';
     return '.weba';
   }
 
