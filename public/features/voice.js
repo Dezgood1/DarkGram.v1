@@ -194,6 +194,9 @@
     if(dur<0.5){ chunks=[]; return toast('Слишком короткая запись'); }
     const blob=new Blob(chunks,{type:(r.mimeType||'audio/webm').split(';')[0]});
     chunks=[];
+    /* Пустые/битые записи (несколько байт заголовка) не отправляем:
+       иначе в ленте появляется вечный «проигрыватель без звука». */
+    if(!blob.size || blob.size<1024)return toast('Запись не получилась — попробуйте ещё раз');
     const ext=extOf(r.mimeType||'');
     (async()=>{
       const file=await uploadAudio(blob,ext);
@@ -405,6 +408,27 @@
 
   /* После каждой перерисовки ленты превращаем голосовые сообщения в плееры.
      Данные берём прямо из store основного приложения — надёжнее любых обходов. */
+  /* Собираем сообщения из всех чатов в store, а не только из активного:
+     при перерисовке active может ещё не совпасть с ключом (группа/броадкаст),
+     и матч по _id надёжнее любого chatKey. */
+  function lookupMsg(id){
+    try{
+      if(typeof store!=='undefined'&&store){
+        for(const k in store){
+          const arr=store[k]; if(!arr||!arr.length)continue;
+          const hit=arr.find(m=>String(m._id||m.id||'')===id);
+          if(hit)return hit;
+        }
+      }
+    }catch(e){}
+    return null;
+  }
+  function srcOf(m){
+    if(!m)return null;
+    if(typeof m.voice==='string'&&m.voice)return m.voice;
+    return null;
+  }
+
   function enhance(){
     const box=$('#messages'); if(!box)return;
     let chatKey=null; try{ chatKey=(typeof active!=='undefined')?active:null; }catch(e){}
@@ -413,8 +437,9 @@
     box.querySelectorAll('.row[data-id]').forEach(row=>{
       const id=row.dataset.id;
       const bub=row.querySelector('.bubble'); if(!bub)return;
-      const m=byId.get(id);
-      const src=(m&&typeof m.voice==='string')?m.voice:null;
+      /* Сначала быстрый путь по активному чату, затем полный поиск по store. */
+      const m=byId.get(id)||lookupMsg(id);
+      const src=srcOf(m);
       // Маркер бывает не только в первом span (например, после <br> или внутри reply-quote)
       const allSpans=bub.querySelectorAll('span');
       let markerSpan=null;
@@ -426,8 +451,9 @@
       if(bub.querySelector('.dg-voice')){
         // плеер уже есть — просто обновим src, если он появился позже
         const existing=bub.querySelector('.dg-voice');
-        if(src&&!existing.dataset.src){
-          const fresh=buildPlayer(id,src,(m&&typeof m.voiceDur==='number')?m.voiceDur:null);
+        const dur=(m&&typeof m.voiceDur==='number')?m.voiceDur:null;
+        if(src&&existing.dataset.src!==src){
+          const fresh=buildPlayer(id,src,dur);
           existing.replaceWith(fresh);
         }
         if(markerSpan)markerSpan.remove();
@@ -444,12 +470,13 @@
 
   /* Надёжный хук: не полагаемся на одну обёртку — вешаем на контейнер. */
   function hookFeed(){
-    const box=$('#messages'); if(!box)return;
-    if(box.dataset.dgVoiceHooked)return;
+    const box=$('#messages'); if(!box)return false;
+    if(box.dataset.dgVoiceHooked)return true;
     box.dataset.dgVoiceHooked='1';
     const mo=new MutationObserver(()=>{ try{ enhance(); }catch(e){} });
     mo.observe(box,{childList:true});
     try{ enhance(); }catch(e){}
+    return true;
   }
 
   /* Основной путь — MutationObserver на #messages; плюс подстраховка обёрткой. */
