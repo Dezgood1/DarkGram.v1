@@ -379,6 +379,7 @@ function closeChat(){
   $('#chatWrap').classList.remove('active');
   $('#empty').style.display='flex';
   const app=$('#app'); if(app) app.classList.remove('mobile-chat-open');
+  const pb=$('#pinnedBar'); if(pb) pb.classList.remove('active');
   renderChats();
   try{ window.dispatchEvent(new Event('darkgram:chat-changed')); }catch(e){}
 }
@@ -395,6 +396,8 @@ function openChat(username,scrollId){
   }
   const c=findChat(username); if(c)c.unread=0;
   renderChats(); renderHeader(); updateComposer(); $('#typing').textContent='';
+  try{ loadPinned(username); }catch(e){}
+  try{ if(!pinnedCache[username]) pinnedCache[username]=[]; renderPinnedBar(); }catch(e){}
   if(username===BROADCAST){
     socket.emit('open broadcast',(res)=>{ if(res&&res.ok){store[BROADCAST]=res.messages;renderMessages(scrollId);} });
   } else {
@@ -418,6 +421,7 @@ function updateComposer(){
   $('#msgInput').disabled=!!readOnly;
   $('#sendBtn').disabled=!!readOnly;
   $('#attachBtn').style.display=(c&&c.broadcast&&!isRoot())?'none':'flex';
+  const fb=$('#fileBtn'); if(fb) fb.style.display=(c&&c.broadcast&&!isRoot())?'none':'flex';
   $('#msgInput').placeholder=readOnly?'Этот чат только для чтения':
     (c&&c.broadcast?'Объявление для всех пользователей…':'Сообщение…');
 }
@@ -441,8 +445,9 @@ function renderMessages(scrollToId){
       bub.appendChild(rq);
     }
     if(m.img){ const img=document.createElement('img'); img.src=m.img; img.onclick=()=>window.open(m.img,'_blank'); bub.appendChild(img); }
-    if(m.text){ const span=document.createElement('span'); span.innerHTML=esc(m.text);
+    if(m.text){ const span=document.createElement('span'); span.innerHTML=esc(m.text); decorateMentions(span);
       if(m.img)bub.appendChild(document.createElement('br')); bub.appendChild(span); }
+    if(m.file&&!m.img){ bub.appendChild(buildFileRow(m)); }
     col.appendChild(bub);
     const meta=document.createElement('div'); meta.className='meta';
     const t=document.createElement('span'); t.textContent=fmtTime(m.at); meta.appendChild(t);
@@ -476,7 +481,28 @@ function renderMessages(scrollToId){
         if(await dgConfirm('Удалить сообщение у всех?',{title:'Удаление сообщения',danger:true,okText:'Удалить'}))socket.emit('delete message',{id:m._id},(r)=>{ if(r&&!r.ok)dgAlert(r.error); });
       }));
     }
+    acts.appendChild(actionBtn('Реакция','<path d="M21 11.5a8.4 8.4 0 0 1-8.5 8.3 8.7 8.7 0 0 1-3.9-.9L3 21l2.1-5.4a8.1 8.1 0 0 1-.9-3.7A8.4 8.4 0 0 1 12.5 3a8.4 8.4 0 0 1 8.5 8.5z"/><path d="M8.5 13a3.5 3.5 0 0 0 7 0"/><path d="M9 9h.01M15 9h.01"/>',(e)=>{
+      showReactPicker(m,e.currentTarget);
+    }));
+    if(!isBc){
+      acts.appendChild(actionBtn(m.pinned?'Открепить':'Закрепить','<path d="M12 17v5"/><path d="M9 10.8V4h6v6.8l3 3.2H6z"/>',()=>{
+        socket.emit('pin message',{id:m._id,pinned:!m.pinned},(r)=>{ if(r&&!r.ok)dgAlert(r.error); });
+      }));
+    }
     col.appendChild(acts);
+    if(Array.isArray(m.reactions)&&m.reactions.length){
+      const chips=document.createElement('div');chips.className='chips';
+      for(const r of m.reactions){
+        const n=(r.users||[]).length; if(!n)continue;
+        const mineHas=(r.users||[]).indexOf(me.username)>=0;
+        const ch=document.createElement('button');ch.className='chip'+(mineHas?' mine':'');
+        ch.textContent=r.emoji+' '+n;
+        ch.title=(r.users||[]).join(', ');
+        ch.onclick=(e)=>{ e.stopPropagation(); socket.emit('react message',{id:m._id,emoji:r.emoji},()=>{}); };
+        chips.appendChild(ch);
+      }
+      col.appendChild(chips);
+    }
     row.appendChild(col); box.appendChild(row);
   }
   if(scrollToId){
@@ -498,6 +524,121 @@ function jumpTo(id){
   renderMessages(id);
 }
 
+/* ---------- Реакции: выбор эмодзи ---------- */
+const REACTIONS=['❤️','🔥','😂','👍','😮','😢','🎉'];
+let reactPicker=null, reactBackdrop=null;
+function closeReactPicker(){
+  if(reactPicker){ try{reactPicker.remove();}catch(e){} reactPicker=null; }
+  if(reactBackdrop){ try{reactBackdrop.remove();}catch(e){} reactBackdrop=null; }
+}
+function showReactPicker(m, anchor){
+  closeReactPicker();
+  reactBackdrop=document.createElement('div');
+  reactBackdrop.className='sel-backdrop';
+  reactBackdrop.style.zIndex='9001';
+  reactBackdrop.addEventListener('click',closeReactPicker);
+  document.body.appendChild(reactBackdrop);
+
+  reactPicker=document.createElement('div');
+  reactPicker.className='react-picker';
+  for(const e of REACTIONS){
+    const b=document.createElement('button');
+    b.textContent=e;
+    b.onclick=(ev)=>{ ev.stopPropagation(); closeReactPicker(); socket.emit('react message',{id:m._id,emoji:e},(r)=>{ if(r&&!r.ok)dgAlert(r.error); }); };
+    reactPicker.appendChild(b);
+  }
+  document.body.appendChild(reactPicker);
+  let r=null; try{ r=anchor.getBoundingClientRect(); }catch(e){}
+  const pr=reactPicker.getBoundingClientRect();
+  let left=(r?r.left:innerWidth/2)-pr.width/2;
+  let top=(r?r.top:innerHeight/2)-pr.height-8;
+  if(top<8) top=(r?r.bottom:innerHeight/2)+8;
+  left=Math.max(8,Math.min(left,innerWidth-pr.width-8));
+  top=Math.max(8,Math.min(top,innerHeight-pr.height-8));
+  reactPicker.style.left=left+'px';
+  reactPicker.style.top=top+'px';
+}
+
+/* ---------- Файлы в сообщении ---------- */
+function fmtSize(n){
+  n=Number(n)||0;
+  if(n<1024) return n+' Б';
+  if(n<1024*1024) return (n/1024).toFixed(1)+' КБ';
+  return (n/1024/1024).toFixed(1)+' МБ';
+}
+function buildFileRow(m){
+  const row=document.createElement('div');
+  row.className='file-row';
+  const fi=document.createElement('span');
+  fi.className='fi';
+  fi.innerHTML='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>';
+  const nm=document.createElement('span');
+  nm.className='fname';
+  nm.textContent=m.fileName||String(m.file||'').split('/').pop();
+  nm.title=nm.textContent;
+  const sz=document.createElement('span');
+  sz.className='fsize';
+  sz.textContent=m.fileSize?fmtSize(m.fileSize):'';
+  row.appendChild(fi); row.appendChild(nm);
+  if(m.fileSize) row.appendChild(sz);
+  row.onclick=(e)=>{ e.stopPropagation(); window.open(m.file,'_blank'); };
+  return row;
+}
+
+/* ---------- Закреплённые сообщения ---------- */
+const pinnedCache={};
+function loadPinned(chat){
+  if(!chat) return;
+  socket.emit('pinned messages',{chat},(r)=>{
+    if(r&&r.ok){
+      pinnedCache[chat]=r.messages||[];
+      if(active===chat) renderPinnedBar();
+    }
+  });
+}
+function renderPinnedBar(){
+  const bar=$('#pinnedBar'), txt=$('#pinnedText');
+  if(!bar||!txt) return;
+  const list=pinnedCache[active]||[];
+  if(!list.length){ bar.classList.remove('active'); return; }
+  bar.classList.add('active');
+  const p=list[0];
+  const who=p.from===me.username?'Вы':whoIs(p.from);
+  const snip=p.text?p.text:(p.img?'🖼 Картинка':'Файл');
+  txt.textContent=who+': '+snip;
+  bar.onclick=()=>jumpTo(p.id);
+}
+
+/* ---------- Упоминания @username ---------- */
+function decorateMentions(el){
+  if(!el) return;
+  const walk=document.createTreeWalker(el,NodeFilter.SHOW_TEXT,null);
+  const nodes=[];
+  while(walk.nextNode()){
+    const n=walk.currentNode;
+    if(n.parentNode&&n.parentNode.nodeType===1&&!n.parentNode.closest('.mention')) nodes.push(n);
+  }
+  for(const n of nodes){
+    const t=n.nodeValue;
+    if(!t||t.indexOf('@')<0) continue;
+    const rx=/@([a-zA-Z0-9_]{3,20})/g;
+    let m, last=0, had=false;
+    const frag=document.createDocumentFragment();
+    while((m=rx.exec(t))){
+      had=true;
+      if(m.index>last) frag.appendChild(document.createTextNode(t.slice(last,m.index)));
+      const sp=document.createElement('span');
+      sp.className='mention'+(me&&m[1].toLowerCase()===me.username?' mention-me':'');
+      sp.textContent=m[0];
+      frag.appendChild(sp);
+      last=m.index+m[0].length;
+    }
+    if(!had) continue;
+    if(last<t.length) frag.appendChild(document.createTextNode(t.slice(last)));
+    n.parentNode.replaceChild(frag,n);
+  }
+}
+
 /* ---------- Полоса ответа ---------- */
 function updateReplyBar(){
   const bar=$('#replyBar');
@@ -512,13 +653,21 @@ $('#replyCancel').onclick=()=>{ replyTo=null; updateReplyBar(); };
 /* ---------- Отправка ---------- */
 $('#sendBtn').onclick=sendMsg;
 $('#msgInput').addEventListener('keydown',(e)=>{if(e.key==='Enter')sendMsg();});
+function extractMentions(text){
+  const out=[];
+  const rx=/@([a-zA-Z0-9_]{3,20})/g;
+  let m;
+  while((m=rx.exec(String(text||'')))) out.push(m[1].toLowerCase());
+  return Array.from(new Set(out)).slice(0,20);
+}
 function sendMsg(){
   const text=$('#msgInput').value.trim(); if(!text||!active)return;
   const isBc=active===BROADCAST;
   if(isBc){
     socket.emit('broadcast message',{text},(res)=>{ if(res&&!res.ok)dgAlert(res.error||'Ошибка отправки'); });
   } else {
-    socket.emit('private message',{to:active,text,replyId:replyTo?(replyTo._id||replyTo.id):null},(res)=>{
+    const mentions=extractMentions(text);
+    socket.emit('private message',{to:active,text,mentions,replyId:replyTo?(replyTo._id||replyTo.id):null},(res)=>{
       if(res&&!res.ok)dgAlert(res.error||'Ошибка отправки'); });
   }
   $('#msgInput').value=''; replyTo=null; updateReplyBar(); stopTyping();
@@ -545,6 +694,25 @@ socket.on('message deleted',({id})=>{
   const msgs=store[active]||[];
   const i=msgs.findIndex(x=>x._id===id);
   if(i>=0){ msgs.splice(i,1); renderMessages(); }
+  if(active) loadPinned(active);
+});
+/* Реакции: обновляем локальное сообщение без перерисовки всей ленты */
+socket.on('message reaction',({id,reactions})=>{
+  let touched=false;
+  for(const k in store){
+    const m=(store[k]||[]).find(x=>x._id===id);
+    if(m){ m.reactions=Array.isArray(reactions)?reactions.slice():[]; touched=true; break; }
+  }
+  if(touched && (store[active]||[]).some(x=>x._id===id)) renderMessages();
+});
+/* Закрепление: обновляем флаг и верхнюю плашку */
+socket.on('message pinned',({id,pinned})=>{
+  for(const k in store){
+    const m=(store[k]||[]).find(x=>x._id===id);
+    if(m){ m.pinned=!!pinned; break; }
+  }
+  if(active) loadPinned(active);
+  if((store[active]||[]).some(x=>x._id===id)) renderMessages();
 });
 socket.on('read chat',({by})=>{
   if(by===active&&store[active]){ let changed=false;
@@ -593,6 +761,34 @@ $('#fileInput').addEventListener('change',async()=>{
     } else dgAlert(j.error||'Не удалось отправить картинку');
     replyTo=null; updateReplyBar();
   }catch(e){ dgAlert('Не удалось отправить картинку'); }
+});
+
+/* ---------- Файлы (любые) ---------- */
+$('#fileBtn').onclick=()=>$('#fileInputAny').click();
+$('#fileInputAny').addEventListener('change',async()=>{
+  const input=$('#fileInputAny');
+  const f=input.files[0]; input.value='';
+  if(!f||!active)return;
+  if(f.size>25*1024*1024){ dgAlert('Файл больше 25 МБ — выберите поменьше'); return; }
+  if(!token){ dgAlert('Сначала войдите'); return; }
+  const fd=new FormData(); fd.append('file',f); fd.append('token',token);
+  const btn=$('#fileBtn');
+  if(btn) btn.style.opacity='.5';
+  try{
+    const r=await fetch('/upload-file',{method:'POST',body:fd});
+    let j=null; try{ j=await r.json(); }catch(e){}
+    if(r.ok&&j&&j.ok){
+      const payload={file:j.file,fileName:j.name,fileSize:j.size};
+      const replyId=replyTo?(replyTo._id||replyTo.id):null;
+      if(active===BROADCAST) socket.emit('broadcast message',payload);
+      else socket.emit('private message',Object.assign({to:active,replyId},payload));
+      replyTo=null; updateReplyBar();
+    } else {
+      const err=(j&&j.error)||('Не удалось отправить файл (код '+r.status+')');
+      dgAlert(err);
+    }
+  }catch(e){ dgAlert('Не удалось отправить файл — проверьте соединение'); }
+  finally{ if(btn) btn.style.opacity=''; }
 });
 
 /* ---------- Новый чат ---------- */
@@ -909,7 +1105,29 @@ function renderMessages(scrollToId){
         if(await dgConfirm('Удалить сообщение у всех?',{title:'Удаление сообщения',danger:true,okText:'Удалить'}))socket.emit('delete message',{id:m._id},(r)=>{if(r&&!r.ok)dgAlert(r.error);});
       }));
     }
+    acts.appendChild(actionBtn('Реакция','<path d="M21 11.5a8.4 8.4 0 0 1-8.5 8.3 8.7 8.7 0 0 1-3.9-.9L3 21l2.1-5.4a8.1 8.1 0 0 1-.9-3.7A8.4 8.4 0 0 1 12.5 3a8.4 8.4 0 0 1 8.5 8.5z"/><path d="M8.5 13a3.5 3.5 0 0 0 7 0"/><path d="M9 9h.01M15 9h.01"/>',(e)=>{
+      showReactPicker(m,e.currentTarget);
+    }));
+    if(!isBc){
+      acts.appendChild(actionBtn(m.pinned?'Открепить':'Закрепить','<path d="M12 17v5"/><path d="M9 10.8V4h6v6.8l3 3.2H6z"/>',()=>{
+        socket.emit('pin message',{id:m._id,pinned:!m.pinned},(r)=>{ if(r&&!r.ok)dgAlert(r.error); });
+      }));
+    }
     col.appendChild(acts);
+    if(Array.isArray(m.reactions)&&m.reactions.length){
+      const chips=document.createElement('div');chips.className='chips';
+      for(const r of m.reactions){
+        const n=(r.users||[]).length; if(!n)continue;
+        const mineHas=(r.users||[]).indexOf(me.username)>=0;
+        const ch=document.createElement('button');ch.className='chip'+(mineHas?' mine':'');
+        ch.textContent=r.emoji+' '+n;
+        ch.title=(r.users||[]).join(', ');
+        ch.onclick=(e)=>{ e.stopPropagation(); socket.emit('react message',{id:m._id,emoji:r.emoji},()=>{}); };
+        chips.appendChild(ch);
+      }
+      col.appendChild(chips);
+    }
+    if(m.file&&!m.img) bub.appendChild(buildFileRow(m));
     row.appendChild(col);box.appendChild(row);
   }
   if(scrollToId){
@@ -1431,7 +1649,31 @@ const GP = 'group:';
       if(isActive){ seenChat(chatId); return; }
       unread[chatId]=(unread[chatId]||0)+1;
       updateTitle(); renderChats();
+      if(msg && mine && msg.text && new RegExp('@'+mine+'\\b','i').test(msg.text)) playMention();
       if(document.hidden) notify(chatId,msg);
+    }catch(e){}
+  }
+
+  /* Мягкий звук упоминания (без файлов — синтез через WebAudio) */
+  let mentionCtx=null;
+  function playMention(){
+    try{
+      if(localStorage.getItem('darkgram_sound')==='off')return;
+      const AC=window.AudioContext||window.webkitAudioContext;
+      if(!AC)return;
+      if(!mentionCtx) mentionCtx=new AC();
+      const ctx=mentionCtx;
+      if(ctx.state==='suspended'){ try{ ctx.resume(); }catch(e){} }
+      const now=ctx.currentTime;
+      [880,1174].forEach((f,i)=>{
+        const o=ctx.createOscillator(), g=ctx.createGain();
+        o.type='sine'; o.frequency.value=f;
+        g.gain.setValueAtTime(0.0001,now+i*0.12);
+        g.gain.exponentialRampToValueAtTime(0.09,now+i*0.12+0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001,now+i*0.12+0.14);
+        o.connect(g).connect(ctx.destination);
+        o.start(now+i*0.12); o.stop(now+i*0.12+0.16);
+      });
     }catch(e){}
   }
 

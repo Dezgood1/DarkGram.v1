@@ -377,6 +377,28 @@
   }
 
   /* ---------- Реакции: чипы в пузырях ---------- */
+  /* Сервер отдаёт [{emoji:'🔥', users:['a','b']}], а старый виджет ждал
+     объект {emoji:[users]}. Приводим оба формата к одному виду. */
+  function normalizeReacts(reactions){
+    const out = [];
+    if(Array.isArray(reactions)){
+      for(const r of reactions){
+        if(!r) continue;
+        const emo = r.emoji || r.emo;
+        const users = Array.isArray(r.users) ? r.users : [];
+        if(emo && users.length) out.push({ emo, users });
+      }
+      return out;
+    }
+    if(reactions && typeof reactions === 'object'){
+      Object.keys(reactions).forEach(emo => {
+        const val = reactions[emo];
+        const users = Array.isArray(val) ? val : [];
+        if(users.length) out.push({ emo, users });
+      });
+    }
+    return out;
+  }
   function enhanceReactions(box, msgs){
     const st8 = appState();
     $$('.row', box).forEach(row => {
@@ -384,15 +406,16 @@
       if(!bub) return;
       const m = msgs.find(x => String(x._id) === String(row.dataset.id));
       if(!m) return;
-      const reacts = m.reactions || m.reacts || null;
       const old = bub.querySelector('.dg-reacts');
-      if(!reacts || !Object.keys(reacts).length){ if(old) old.remove(); return; }
-      let wrap = old;
-      if(!wrap){ wrap = document.createElement('div'); wrap.className = 'dg-reacts'; bub.appendChild(wrap); }
-      wrap.textContent = '';
-      Object.keys(reacts).forEach(emo => {
-        const val = reacts[emo];
-        const users = Array.isArray(val) ? val : [];
+      /* app.js уже рисует чипы реакций сам (.chips/.chip) — не дублируем их */
+      if(old) old.remove();
+      if(bub.querySelector('.chips')) return;
+      const reacts = normalizeReacts(m.reactions || m.reacts || null);
+      if(!reacts.length) return;
+      const wrap = document.createElement('div');
+      wrap.className = 'dg-reacts';
+      bub.appendChild(wrap);
+      reacts.forEach(({ emo, users }) => {
         const mine = st8.me && users.indexOf(st8.me.username) >= 0;
         const chip = document.createElement('span');
         chip.className = 'dg-react-chip' + (mine ? ' mine' : '');

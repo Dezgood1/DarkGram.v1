@@ -217,11 +217,16 @@ function msgOut(doc) {
     to: doc.to || null,
     text: doc.text || '',
     img: doc.img || null,
+    file: doc.file || null,
+    fileName: doc.fileName || null,
     reply: doc.reply || null,
     read: !!doc.read,
     edited: !!doc.edited,
+    pinned: !!doc.pinned,
+    reactions: Array.isArray(doc.reactions) ? doc.reactions : [],
     at: doc.createdAt,
   };
+  if (typeof doc.fileSize === 'number') o.fileSize = doc.fileSize;
   /* Голосовые: без этих двух полей клиент не может воспроизвести
      запись — пузырь приходит с маркером, но без источника. */
   if (typeof doc.voice === 'string' && doc.voice) {
@@ -606,6 +611,8 @@ io.on('connection', (socket) => {
         edited: false,
         createdAt: new Date(),
       };
+      if (data.file) { doc.file = String(data.file); if (data.fileName) doc.fileName = String(data.fileName).slice(0,200); if (data.fileSize) doc.fileSize = Number(data.fileSize)||0; }
+      if (data.mentions && Array.isArray(data.mentions)) doc.mentions = data.mentions.slice(0,20);
       if (voice) { doc.voice = voice; if (voiceDur != null) doc.voiceDur = voiceDur; }
       const ins = await db.collection('messages').insertOne(doc);
       doc._id = ins.insertedId;
@@ -644,6 +651,8 @@ io.on('connection', (socket) => {
         edited: false,
         createdAt: new Date(),
       };
+      if (data.file) { doc.file = String(data.file); if (data.fileName) doc.fileName = String(data.fileName).slice(0,200); if (data.fileSize) doc.fileSize = Number(data.fileSize)||0; }
+      if (data.mentions && Array.isArray(data.mentions)) doc.mentions = data.mentions.slice(0,20);
       if (voice) { doc.voice = voice; if (voiceDur != null) doc.voiceDur = voiceDur; }
       const ins = await db.collection('messages').insertOne(doc);
       doc._id = ins.insertedId;
@@ -1069,6 +1078,8 @@ start();
           }
           const doc = { chatId: GP + g._id, from: me.username, to: null, text, img, reply,
             read:false, readBy:[me.username], edited:false, createdAt:new Date() };
+          if (data.file) { doc.file = String(data.file); if (data.fileName) doc.fileName = String(data.fileName).slice(0,200); if (data.fileSize) doc.fileSize = Number(data.fileSize)||0; }
+          if (data.mentions && Array.isArray(data.mentions)) doc.mentions = data.mentions.slice(0,20);
           if (voice) { doc.voice = voice; if (voiceDur != null) doc.voiceDur = voiceDur; }
           const ins = await db.collection('messages').insertOne(doc);
           doc._id = ins.insertedId;
@@ -1542,6 +1553,14 @@ try {
 }
 
 /* ---------- Будильник: не даём серверу засыпать ---------- */
+/* ---------- Доп. функции: файлы, реакции, пины, поиск по чату ---------- */
+try {
+  const extraModule = require('./server-features/extra');
+  extraModule({ app, io, getDb: () => db, userByToken, emitTo });
+} catch (e) {
+  console.error('Не удалось подключить server-features/extra.js:', e.message);
+}
+
 const SELF_URL = 'https://darkgram-v1.onrender.com';
 setInterval(() => {
   fetch(SELF_URL).catch(() => {});

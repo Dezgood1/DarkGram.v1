@@ -282,6 +282,34 @@ button, .chat-item, .user-item, .icon-btn{ touch-action:manipulation; -webkit-ta
 /* Кинестетика: при прокрутке ленты на мобиле шапка не «прыгает» */
 #messages{ overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
 
+/* ---------- Реакции / файлы / упоминания ---------- */
+.chips{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}
+.chip{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.09);
+  border-radius:12px;font-size:12px;padding:2px 9px;cursor:pointer;color:var(--text);line-height:20px}
+.chip:hover{background:rgba(255,255,255,.12)}
+.chip.mine{border-color:var(--accent);background:rgba(139,92,246,.25)}
+.file-row{display:flex;align-items:center;gap:9px;margin-top:6px;padding:9px 11px;
+  background:rgba(0,0,0,.22);border:1px solid rgba(255,255,255,.08);border-radius:12px;
+  max-width:280px;cursor:pointer}
+.row.mine .file-row{background:rgba(0,0,0,.16)}
+.file-row:hover{border-color:var(--accent)}
+.file-row .fi{width:22px;flex-shrink:0;display:flex;color:var(--accent-2)}
+.file-row .fname{flex:1;min-width:0;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.file-row .fsize{font-size:11px;opacity:.6;flex-shrink:0}
+.react-picker{position:fixed;z-index:9002;display:flex;gap:2px;padding:6px;
+  background:rgba(26,26,34,.95);border:1px solid rgba(255,255,255,.1);border-radius:14px;
+  box-shadow:0 14px 40px rgba(0,0,0,.6);backdrop-filter:blur(20px) saturate(160%);
+  -webkit-backdrop-filter:blur(20px) saturate(160%);animation:selPop .14s cubic-bezier(.2,.9,.3,1)}
+.react-picker button{width:36px;height:36px;border-radius:10px;font-size:20px;line-height:1}
+.react-picker button:hover{background:rgba(255,255,255,.12);transform:scale(1.1)}
+.mention{color:#7dd3fc;font-weight:600;background:rgba(56,189,248,.12);border-radius:4px;padding:0 2px}
+.pinned-bar{display:none;align-items:center;gap:8px;margin:8px 14px 0;padding:7px 11px;
+  background:rgba(139,92,246,.14);border:1px solid rgba(139,92,246,.3);border-radius:10px;
+  font-size:12.5px;color:var(--text);cursor:pointer}
+.pinned-bar.active{display:flex}
+.pinned-bar .pb-txt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pinned-bar svg{flex-shrink:0;color:var(--accent-2)}
+
 /* ---------- Меню действий по выделенному тексту ---------- */
 .sel-backdrop{
   position:fixed;inset:0;z-index:9000;
