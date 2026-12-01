@@ -4,7 +4,8 @@
   "description": "Simple chat with Socket.IO",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "test": "node --test tests/totp.test.js"
   },
   "dependencies": {
     "dotenv": "^18.0.10",

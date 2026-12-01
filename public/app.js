@@ -5,7 +5,7 @@ const BROADCAST = '__broadcast';
 const AVA_COLORS = ['#8b5cf6','#ec4899','#06b6d4','#f59e0b','#10b981','#ef4444','#6366f1','#14b8a6'];
 
 let token = localStorage.getItem(TOKEN_KEY) || null;
-let me = null, chats = [], active = null, adminUsers = [], adminMode = false;
+let me = null, chats = [], active = null, adminUsers = [], adminMode = false, adminTab = 'chats';
 const store = {};
 let replyTo = null;
 let canRevokeRoot = false;
@@ -250,16 +250,25 @@ socket.on('admin users changed',({users})=>{ adminUsers=users||[]; renderAdminUs
 
 /* ---------- Вкладки сайдбара ---------- */
 $('#tabChats').onclick=()=>setAdminMode(false);
-$('#tabUsers').onclick=()=>setAdminMode(true);
+$('#tabUsers').onclick=()=>setAdminMode('users');
+const _tabReportsEl = $('#tabReports');
+if (_tabReportsEl) _tabReportsEl.onclick=()=>setAdminMode('reports');
 function setAdminMode(v){
-  adminMode=v;
-  $('#tabChats').classList.toggle('active',!v);
-  $('#tabUsers').classList.toggle('active',v);
-  $('#chatList').style.display=v?'none':'block';
-  $('#userList').style.display=v?'block':'none';
-  const as=$('#adminStats'); if(as){ as.style.display=v?'grid':'none'; if(!v)as.innerHTML=''; }
-  $('#addBtn').style.display=v?'none':'flex';
-  if(v) loadAdminUsers();
+  // v: false/'chats' — чаты, 'users' — пользователи, 'reports' — жалобы
+  const mode = (v===true||v==='users') ? 'users' : (v==='reports' ? 'reports' : 'chats');
+  adminMode = mode !== 'chats';
+  if (typeof adminTab !== 'undefined') adminTab = mode;
+  $('#tabChats').classList.toggle('active',mode==='chats');
+  $('#tabUsers').classList.toggle('active',mode==='users');
+  if (_tabReportsEl) _tabReportsEl.classList.toggle('active',mode==='reports');
+  $('#chatList').style.display=mode==='chats'?'block':'none';
+  $('#userList').style.display=mode==='users'?'block':'none';
+  const rl=$('#reportList'); if(rl) rl.style.display=mode==='reports'?'block':'none';
+  const as=$('#adminStats');
+  if(as){ const show = mode==='users'; as.style.display=show?'grid':'none'; if(!show)as.innerHTML=''; }
+  $('#addBtn').style.display=mode==='chats'?'flex':'none';
+  if(mode==='users') loadAdminUsers();
+  if(mode==='reports') loadReports();
 }
 function loadAdminUsers(){ socket.emit('admin users',(res)=>{ if(res&&res.ok){adminUsers=res.users;canRevokeRoot=!!res.canRevokeRoot;renderAdminUsers();} }); }
 
@@ -386,6 +395,52 @@ function adminBtn(title,cls,paths,onClick){
   const b=document.createElement('button'); b.title=title; if(cls)b.className=cls;
   b.innerHTML='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+paths+'</svg>';
   b.onclick=onClick; return b;
+}
+
+/* ---------- Жалобы (root) ---------- */
+function loadReports(){
+  const list=$('#reportList');
+  if(!list) return;
+  list.innerHTML='<div class="ci-last" style="padding:16px">Загрузка…</div>';
+  socket.emit('reports list',(r)=>{
+    list.innerHTML='';
+    if(!r||!r.ok){
+      const e=document.createElement('div'); e.className='ci-last'; e.style.padding='16px';
+      e.textContent=(r&&r.error)||'Не удалось загрузить жалобы';
+      list.appendChild(e); return;
+    }
+    const arr=r.reports||[];
+    if(!arr.length){
+      const e=document.createElement('div'); e.className='ci-last'; e.style.padding='16px';
+      e.textContent='Открытых жалоб нет';
+      list.appendChild(e); return;
+    }
+    for(const rep of arr){
+      const card=document.createElement('div'); card.className='report-card';
+      const head=document.createElement('div'); head.className='report-head';
+      head.innerHTML='<b>@'+esc(rep.from||'—')+'</b> <span class="gm-sub">пожаловался @'+esc(rep.by||'—')+'</span>';
+      const txt=document.createElement('div'); txt.className='report-text';
+      txt.textContent=rep.text||(rep.img?'(картинка)':'(пусто)');
+      const why=document.createElement('div'); why.className='gm-sub';
+      why.textContent='Причина: '+(rep.reason||'без причины');
+      const acts=document.createElement('div'); acts.className='report-acts';
+      const mk=(label,cls,action)=>{
+        const b=document.createElement('button'); b.className='gm-btn '+(cls||''); b.textContent=label;
+        b.onclick=()=>{
+          socket.emit('report resolve',{id:rep.id,action},(res)=>{
+            if(res&&res.ok) loadReports();
+            else dgAlert((res&&res.error)||'Не удалось');
+          });
+        };
+        return b;
+      };
+      acts.appendChild(mk('Отклонить','', 'dismiss'));
+      acts.appendChild(mk('Удалить сообщение','danger','delete'));
+      acts.appendChild(mk('Забанить автора','danger','ban'));
+      card.appendChild(head); card.appendChild(txt); card.appendChild(why); card.appendChild(acts);
+      list.appendChild(card);
+    }
+  });
 }
 
 /* ---------- Выравнивание шапок и отступ сообщений ---------- */
@@ -520,6 +575,17 @@ function renderMessages(scrollToId){
         const cur=(store[active]||[]).find(x=>x._id===m._id);
         const t=await dgPrompt('Изменить сообщение:',{title:'Редактирование',icon:'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',value:cur?cur.text:'',okText:'Сохранить',validate:v=>v.trim()?'':null});
         if(t!==null&&t.trim())socket.emit('edit message',{id:m._id,text:t.trim()},(r)=>{ if(r&&!r.ok)dgAlert(r.error); });
+      }));
+    }
+    if(!mine){
+      acts.appendChild(actionBtn('Пожаловаться','<path d="M4 21v-7a4 4 0 0 1 4-4h9"/><path d="M17 3l4 4-4 4"/>',async()=>{
+        if(!(await dgConfirm('Отправить жалобу администратору на это сообщение?',{title:'Пожаловаться',okText:'Отправить'}))) return;
+        const reason=await dgPrompt('Причина (необязательно):',{title:'Пожаловаться',placeholder:'спам, оскорбления…',okText:'Отправить'});
+        if(reason===null) return;
+        socket.emit('report message',{id:m._id,reason:reason.trim()},(r)=>{
+          if(r&&r.ok) dgAlert('Жалоба отправлена','Спасибо');
+          else dgAlert((r&&r.error)||'Не удалось отправить жалобу');
+        });
       }));
     }
     if((mine||isRoot())&&(m.text||m.img)){
@@ -1383,6 +1449,17 @@ function renderMessages(scrollToId){
         socket.emit('pin message',{id:m._id,pinned:!m.pinned},(r)=>{ if(r&&!r.ok)dgAlert(r.error); });
       }));
     }
+    if(!mine){
+      acts.appendChild(actionBtn('Пожаловаться','<path d="M4 21v-7a4 4 0 0 1 4-4h9"/><path d="M17 3l4 4-4 4"/>',async()=>{
+        if(!(await dgConfirm('Отправить жалобу администратору на это сообщение?',{title:'Пожаловаться',okText:'Отправить'}))) return;
+        const reason=await dgPrompt('Причина (необязательно):',{title:'Пожаловаться',placeholder:'спам, оскорбления…',okText:'Отправить'});
+        if(reason===null) return;
+        socket.emit('report message',{id:m._id,reason:reason.trim()},(r)=>{
+          if(r&&r.ok) dgAlert('Жалоба отправлена','Спасибо');
+          else dgAlert((r&&r.error)||'Не удалось отправить жалобу');
+        });
+      }));
+    }
     col.appendChild(acts);
     if(Array.isArray(m.reactions)&&m.reactions.length){
       const chips=document.createElement('div');chips.className='chips';
@@ -1727,8 +1804,10 @@ function refreshPanel(){
       try{
         setAdminMode=function(v){
           const r=orig(v);
+          // v: false/'chats' — чаты; 'users'/'reports'/true — админ-режим (обе кнопки прячем)
+          const isChats = (v===false || v==='chats' || v==null);
           const w=document.querySelector('#grpBtnWrap');
-          if(w)w.style.display=v?'none':'flex';
+          if(w)w.style.display=isChats?'flex':'none';
           return r;
         };
         if(typeof adminMode!=='undefined'&&adminMode){const w=document.querySelector('#grpBtnWrap');if(w)w.style.display='none';}

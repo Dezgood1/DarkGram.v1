@@ -318,6 +318,12 @@ button, .chat-item, .user-item, .icon-btn{ touch-action:manipulation; -webkit-ta
 .pinned-bar .pb-txt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pinned-bar svg{flex-shrink:0;color:var(--accent-2)}
 
+/* Жалобы в админке */
+.report-card{padding:10px 12px;border-bottom:1px solid rgba(255,255,255,.06)}
+.report-head{font-size:13px;display:flex;gap:6px;align-items:baseline;flex-wrap:wrap}
+.report-text{font-size:12.5px;color:var(--text);background:var(--panel2);border-radius:8px;padding:6px 8px;margin:6px 0;word-break:break-word}
+.report-acts{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
+
 /* Медиа чата */
 .media-card{width:440px}
 .media-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}

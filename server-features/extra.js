@@ -275,6 +275,104 @@ module.exports = function extraModule({ app, io, getDb, userByToken, emitTo }) {
       }
     });
 
+    /* ---------- Жалобы на сообщения ---------- */
+    // Сохраняем жалобу в коллекцию reports; повторная жалоба того же
+    // пользователя на то же сообщение не дублируется.
+    socket.on('report message', async ({ id, reason }, cb) => {
+      try {
+        const user = await me(socket);
+        if (!user) return cb && cb({ ok: false, error: 'Сначала войдите' });
+        if (!id) return cb && cb({ ok: false, error: 'Нет сообщения' });
+        let oid;
+        try { oid = new ObjectId(String(id)); } catch (e) { return cb && cb({ ok: false, error: 'Неверное сообщение' }); }
+        const msg = await getDb().collection('messages').findOne({ _id: oid });
+        if (!msg) return cb && cb({ ok: false, error: 'Сообщение не найдено' });
+        if (msg.from === user.username) return cb && cb({ ok: false, error: 'Нельзя жаловаться на своё сообщение' });
+        const existing = await getDb().collection('reports').findOne({
+          messageId: String(oid), by: user.username, status: 'open',
+        });
+        if (existing) return cb && cb({ ok: false, error: 'Вы уже жаловались на это сообщение' });
+        await getDb().collection('reports').insertOne({
+          messageId: String(oid),
+          chatId: msg.chatId || '',
+          from: msg.from || '',
+          text: (msg.text || '').slice(0, 500),
+          img: msg.img || null,
+          by: user.username,
+          reason: String(reason || '').trim().slice(0, 300) || 'Без причины',
+          status: 'open',
+          createdAt: new Date(),
+        });
+        cb && cb({ ok: true });
+      } catch (e) {
+        cb && cb({ ok: false, error: 'Не удалось отправить жалобу' });
+      }
+    });
+
+    /* ---------- Жалобы: список для root ---------- */
+    socket.on('reports list', async (cb) => {
+      try {
+        const user = await me(socket);
+        if (!user || user.role !== 'root') return cb && cb({ ok: false, error: 'Только для root' });
+        const docs = await getDb().collection('reports')
+          .find({ status: 'open' }).sort({ createdAt: -1 }).limit(100).toArray();
+        cb && cb({
+          ok: true,
+          reports: docs.map(d => ({
+            id: String(d._id),
+            messageId: d.messageId,
+            chatId: d.chatId,
+            from: d.from,
+            text: d.text || '',
+            img: d.img || null,
+            by: d.by,
+            reason: d.reason || '',
+            at: d.createdAt,
+          })),
+        });
+      } catch (e) {
+        cb && cb({ ok: false, error: 'Не удалось получить жалобы' });
+      }
+    });
+
+    /* ---------- Жалобы: решение root (удалить сообщение / отклонить / забанить) ---------- */
+    socket.on('report resolve', async ({ id, action }, cb) => {
+      try {
+        const user = await me(socket);
+        if (!user || user.role !== 'root') return cb && cb({ ok: false, error: 'Только для root' });
+        let oid;
+        try { oid = new ObjectId(String(id)); } catch (e) { return cb && cb({ ok: false, error: 'Неверная жалоба' }); }
+        const rep = await getDb().collection('reports').findOne({ _id: oid });
+        if (!rep) return cb && cb({ ok: false, error: 'Жалоба не найдена' });
+        const act = String(action || 'dismiss');
+
+        if (act === 'delete' || act === 'ban') {
+          // Удаляем само сообщение, если оно ещё есть
+          let moid;
+          try { moid = new ObjectId(String(rep.messageId)); } catch (e) {}
+          if (moid) {
+            const msg = await getDb().collection('messages').findOne({ _id: moid });
+            if (msg) {
+              if (msg.img) { try { fs.unlinkSync(path.join(ROOT, 'public', msg.img)); } catch (e) {} }
+              await getDb().collection('messages').deleteOne({ _id: moid });
+              await emitChat(msg.chatId, 'message deleted', { id: String(moid), chatId: msg.chatId }, msg.from);
+            }
+          }
+          if (act === 'ban' && rep.from) {
+            await getDb().collection('users').updateOne({ username: rep.from }, { $set: { banned: true } });
+          }
+        }
+
+        await getDb().collection('reports').updateOne(
+          { _id: oid },
+          { $set: { status: act === 'dismiss' ? 'dismissed' : 'resolved', actedBy: user.username, actedAt: new Date() } }
+        );
+        cb && cb({ ok: true });
+      } catch (e) {
+        cb && cb({ ok: false, error: 'Не удалось обработать жалобу' });
+      }
+    });
+
     /* ---------- Статистика для root ---------- */
     socket.on('admin stats', async (cb) => {
       try {
