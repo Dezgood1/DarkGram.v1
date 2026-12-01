@@ -98,21 +98,45 @@ function initial(n){ return (n||'?').trim().charAt(0).toUpperCase(); }
 function fmtTime(v){ if(!v) return ''; const d=new Date(v); if(isNaN(d.getTime())) return '';
   return d.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}); }
 function esc(s){ const d=document.createElement('div'); d.textContent=String(s==null?'':s); return d.innerHTML; }
-/* Спецэффекты ника: только для пользователя weinky */
+/* Спецэффекты ника: базовый VIP (weinky) + выданные админом цвет/корона */
 const VIP_USER='weinky';
 function isVip(u){ return String((u&&u.username)||u||'')===VIP_USER; }
+/* Есть ли у пользователя хоть какой-то спецник */
+function hasStyledName(u){
+  return isVip(u) || !!(u && (u.nickColor || u.crown));
+}
+/* Тап по короне (мобилки/тач) — показываем подсказку ADMIN */
+document.addEventListener('click',(e)=>{
+  const w=e.target.closest&&e.target.closest('.vip-crown-wrap');
+  document.querySelectorAll('.vip-crown-wrap.show').forEach(el=>{ if(el!==w) el.classList.remove('show'); });
+  if(w){ e.stopPropagation(); w.classList.toggle('show'); }
+},{passive:true});
 function vipCrownSvg(){
   return '<svg class="vip-crown" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8l4 3 6-7 6 7 4-3-2 12H4z"/><path d="M4 20h16"/></svg>';
 }
-/* Обёртка ника: жирный + радужное мигание + корона (только weinky) */
-function vipName(html,txt){
-  if(!txt) return html;
-  return '<span class="vip-name">'+html+vipCrownSvg()+'</span>';
+/* Корона-метка: при наведении/нажатии показывает ADMIN */
+function crownBadge(){
+  return '<span class="vip-crown-wrap" tabindex="0" aria-label="ADMIN">'+vipCrownSvg()+
+    '<span class="vip-crown-tip">ADMIN</span></span>';
 }
-/* Ник: обычный или VIP-обёртка. u — пользователь/чат, name — готовый текст */
+/* Обёртка ника: жирный + (радужное) + корона/цвет */
+function vipName(html,txt,opts){
+  if(!txt) return html;
+  const o=opts||{};
+  const cls='vip-name'+(o.rainbow?' rainbow':'');
+  let style='';
+  if(o.color) style=' style="--nick-color:'+esc(o.color)+'"';
+  return '<span class="'+cls+'"'+style+'>'+html+(o.crown?crownBadge():'')+'</span>';
+}
+/* Ник: обычный или оформленный. u — пользователь/чат, name — готовый текст */
 function nameHtml(u,name){
   const n=name==null?((u&&(u.name||u.username))||''):name;
-  return isVip(u)?vipName(esc(n),n):esc(n);
+  if(!hasStyledName(u)) return esc(n);
+  return vipName(esc(n),n,{
+    rainbow:isVip(u),
+    color:(u&&u.nickColor)||'',
+    crown:(isVip(u)||!!(u&&u.crown)),
+  });
 }
 /* Свой ник в сайдбаре */
 function renderMeName(){
@@ -360,13 +384,31 @@ function renderAdminUsers(){
     const av=document.createElement('div'); av.className='avatar'; setAvatar(av,u);
     const body=document.createElement('div'); body.className='ci-body';
     const nm=document.createElement('div'); nm.className='ci-name';
-    nm.innerHTML=esc(u.name)+' '+badgesFor(u); nm.title=u.name;
+    nm.innerHTML=nameHtml(u,u.name)+' '+badgesFor(u); nm.title=u.name;
     const un=document.createElement('div'); un.className='ci-last'; un.textContent='@'+u.username; un.title='@'+u.username;
     const st=document.createElement('div'); st.className='ci-last';
     st.textContent=u.banned?'заблокирован':(u.online?'в сети':(u.lastSeen?'был(а) недавно':'не в сети'));
     if(u.banned)st.style.color='var(--danger)'; else if(u.online)st.style.color='var(--green)';
     body.appendChild(nm); body.appendChild(un); body.appendChild(st);
     const acts=document.createElement('div'); acts.className='ui-actions';
+    /* Выдать оформление ника: цвет + корона (доступно всем, включая root) */
+    acts.appendChild(adminBtn('Ник: цвет и корона',''+(u.nickColor||u.crown?'on-root':''),
+      '<path d="M2 8l4 3 6-7 6 7 4-3-2 12H4z"/><path d="M4 20h16"/>',async()=>{
+      const res=await dgNickStyle(u);
+      if(!res) return;
+      socket.emit('admin action',{username:u.username,action:'set_style',nickColor:res.color,crown:res.crown},(r)=>{
+        if(r&&!r.ok)dgAlert(r.error);
+        else loadAdminUsers();
+      });
+    }));
+    if(u.nickColor||u.crown){
+      acts.appendChild(adminBtn('Снять ник-стиль','',
+        '<circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/>',async()=>{
+        socket.emit('admin action',{username:u.username,action:'reset_style'},(r)=>{
+          if(r&&!r.ok)dgAlert(r.error); else loadAdminUsers();
+        });
+      }));
+    }
     if(u.role!=='root'){
       acts.appendChild(adminBtn('Галочка',u.verified?'on-verify':'',
         '<circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 5-5"/>',async()=>{
@@ -426,6 +468,51 @@ function renderAdminUsers(){
     empty.textContent='Ничего не найдено';
     list.appendChild(empty);
   }
+}
+/* Выбор оформления ника: цвет + корона. Возвращает {color,crown} или null */
+const NICK_PALETTE=['','#fbbf24','#f97316','#ef4444','#ec4899','#a855f7','#8b5cf6','#6366f1',
+  '#3b82f6','#06b6d4','#10b981','#84cc16','#22c55e','#f43f5e','#eab308','#ffffff'];
+function dgNickStyle(u){
+  return new Promise((resolve)=>{
+    let color=(u&&u.nickColor)||'';
+    let crown=!!(u&&(u.crown||isVip(u)));
+    const o=document.createElement('div'); o.className='dg-overlay';
+    const c=document.createElement('div'); c.className='dg-card';
+    let html='<div class="dg-title"><div class="dg-ico">'+
+      '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8l4 3 6-7 6 7 4-3-2 12H4z"/><path d="M4 20h16"/></svg>'+
+      '</div><span>Оформление ника</span></div>';
+    html+='<div class="dg-msg">@'+esc(u.username)+'</div>';
+    html+='<div class="ns-preview" id="nsPreview"></div>';
+    html+='<div class="ns-label">Цвет ника</div><div class="ns-colors" id="nsColors">';
+    for(const col of NICK_PALETTE){
+      html+='<button type="button" class="ns-swatch'+(col===''?' ns-none':'')+(color===col?' sel':'')+'" data-col="'+col+'"'+
+        (col?' style="background:'+col+'"':'')+' title="'+(col||'Без цвета')+'"></button>';
+    }
+    html+='</div>';
+    html+='<label class="ns-check"><input type="checkbox" id="nsCrown"'+(crown?' checked':'')+'><span>Корона (ADMIN)</span></label>';
+    html+='<div class="dg-btns"><button class="dg-btn dg-cancel">Отмена</button>'+
+      '<button class="dg-btn dg-ok">Применить</button></div>';
+    c.innerHTML=html; o.appendChild(c); document.body.appendChild(o);
+    const prev=c.querySelector('#nsPreview');
+    function paint(){
+      const name=esc(u.name||u.username);
+      prev.innerHTML=nameHtml({username:u.username,name:u.name,nickColor:color,crown:crown},name);
+    }
+    paint();
+    c.querySelector('#nsColors').addEventListener('click',(e)=>{
+      const b=e.target.closest('.ns-swatch'); if(!b) return;
+      color=b.dataset.col||'';
+      c.querySelectorAll('.ns-swatch').forEach(s=>s.classList.toggle('sel',(s.dataset.col||'')===color));
+      paint();
+    });
+    c.querySelector('#nsCrown').addEventListener('change',(e)=>{ crown=e.target.checked; paint(); });
+    let done=false;
+    function finish(v){ if(done)return; done=true; o.remove(); resolve(v); }
+    c.querySelector('.dg-ok').onclick=()=>finish({color,crown});
+    c.querySelector('.dg-cancel').onclick=()=>finish(null);
+    o.addEventListener('mousedown',(e)=>{ if(e.target===o)finish(null); });
+    c.addEventListener('keydown',(e)=>{ if(e.key==='Escape'){ e.preventDefault(); finish(null); } });
+  });
 }
 function adminBtn(title,cls,paths,onClick){
   const b=document.createElement('button'); b.title=title; if(cls)b.className=cls;
@@ -1342,9 +1429,10 @@ $('#logoutBtn').onclick=async()=>{
 
 function plural(n,forms){const m10=n%10,m100=n%100;if(m10===1&&m100!==11)return forms[0];if(m10>=2&&m10<=4&&(m100<10||m100>=20))return forms[1];return forms[2];}
 /* Имя с короной для особых пользователей (текстовые места) */
-function vipRank(u){ return isVip(u)?' 👑':''; }
+function vipRank(u){ return (isVip(u)||(u&&u.crown))?' 👑':''; }
 function whoIs(u){
-  if(me&&u===me.username)return 'Вы'+(isVip(me)?' 👑':'');
+  const self=me&&u===me.username;
+  if(self)return 'Вы'+(isVip(me)||(me&&me.crown)?' 👑':'');
   const c=findChat(active);
   if(c&&c.group){const mm=(c.group.members||[]).find(x=>x.username===u);if(mm)return mm.name||u;}
   const cc=findChat(u);
@@ -1507,7 +1595,8 @@ function renderMessages(scrollToId){
     if(isGrp&&!mine&&prevFrom!==m.from){
       const mm=grpC&&grpC.group?(grpC.group.members||[]).find(x=>x.username===m.from):null;
       const sn=document.createElement('div');sn.className='msg-sender';
-      sn.innerHTML=nameHtml({username:m.from},(mm&&mm.name)||m.from);
+      const fu=findChat(m.from);
+      sn.innerHTML=nameHtml({username:m.from,nickColor:fu&&fu.nickColor,crown:fu&&fu.crown},(mm&&mm.name)||m.from);
       col.appendChild(sn);
     }
     prevFrom=m.from;

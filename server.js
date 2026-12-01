@@ -189,6 +189,9 @@ function publicUser(u) {
     lastSeen: u.lastSeen || null,
     verified: !!u.verified,
     role: u.role === 'root' ? 'root' : null,
+    /* Выданный админом ник: цвет (hex) и корона */
+    nickColor: u.nickColor || '',
+    crown: !!u.crown,
   };
 }
 
@@ -276,7 +279,14 @@ const ADMIN_ACTIONS = {
   unban: 'unban',
   set_password: 'set_password',
   delete_user: 'delete_user',
+  set_style: 'set_style',
+  reset_style: 'reset_style',
 };
+
+/* Допустимые цвета выданного ника (hex) — плюс пусто = без цвета */
+const NICK_COLORS = ['', '#fbbf24', '#f97316', '#ef4444', '#ec4899', '#a855f7',
+  '#8b5cf6', '#6366f1', '#3b82f6', '#06b6d4', '#10b981', '#84cc16', '#22c55e',
+  '#f43f5e', '#eab308', '#ffffff'];
 
 // Разослать свежий список пользователей всем root-аккаунтам онлайн
 async function pushAdminList() {
@@ -299,6 +309,8 @@ async function adminUserList() {
     role: u.role === 'root' ? 'root' : null,
     online: isOnline(u.username),
     lastSeen: u.lastSeen || null,
+    nickColor: u.nickColor || '',
+    crown: !!u.crown,
   }));
 }
 
@@ -535,6 +547,8 @@ io.on('connection', (socket) => {
           lastSeen: u.lastSeen || null,
           verified: !!u.verified,
           role: u.role === 'root' ? 'root' : null,
+          nickColor: u.nickColor || '',
+          crown: !!u.crown,
           unread,
           last: lastArr[0]
             ? { from: lastArr[0].from, text: lastArr[0].text || '', img: lastArr[0].img || null, at: lastArr[0].createdAt }
@@ -893,7 +907,7 @@ io.on('connection', (socket) => {
     }
   });
 
-  socket.on('admin action', async ({ username, action, password }, cb) => {
+  socket.on('admin action', async ({ username, action, password, nickColor, crown }, cb) => {
     try {
       const me = await userByToken(socket.data.token);
       if (!me || me.role !== 'root') return cb && cb({ ok: false, error: 'Только для администраторов' });
@@ -947,6 +961,18 @@ io.on('connection', (socket) => {
         }
         io.emit('presence', { username, online: false });
         console.log('🔑 Root сменил пароль @' + username);
+      } else if (action === 'set_style') {
+        const color = String(nickColor || '').trim().toLowerCase();
+        if (!NICK_COLORS.includes(color)) return cb && cb({ ok: false, error: 'Недопустимый цвет' });
+        await db.collection('users').updateOne(
+          { _id: target._id },
+          { $set: { nickColor: color, crown: !!crown } }
+        );
+      } else if (action === 'reset_style') {
+        await db.collection('users').updateOne(
+          { _id: target._id },
+          { $set: { nickColor: '', crown: false } }
+        );
       } else if (action === 'delete_user') {
         emitTo(username, 'force logout', { reason: 'Аккаунт удалён администратором' });
         const ids = online.get(username);

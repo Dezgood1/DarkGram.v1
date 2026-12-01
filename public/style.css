@@ -67,14 +67,29 @@ form{display:none}form.active{display:block}
 .avatar-edit.has-frame::after{content:"";position:absolute;inset:-22%;border-radius:50%;
   background:var(--frame-src) center/contain no-repeat;pointer-events:none;
   filter:drop-shadow(0 2px 6px rgba(0,0,0,.45));z-index:2}
-/* VIP-ник: жирный + радужное мигание + корона (только weinky) */
+/* Оформленный ник: жирный, цвет выданный админом (или радуга для VIP) */
 .vip-name{font-weight:800;display:inline-flex;align-items:baseline;gap:4px;
+  color:var(--nick-color,currentColor)}
+/* Радужный перелив — только базовый VIP (weinky) */
+.vip-name.rainbow{
   background:linear-gradient(90deg,#f87171,#fbbf24,#34d399,#38bdf8,#a78bfa,#f472b6,#f87171);
   background-size:300% 100%;-webkit-background-clip:text;background-clip:text;
   -webkit-text-fill-color:transparent;color:transparent;
   animation:vipRainbow 3s linear infinite,vipPulse 1.6s ease-in-out infinite}
-.vip-name .vip-crown{-webkit-text-fill-color:initial;color:#fbbf24;flex-shrink:0;
+/* Корона-метка с подсказкой ADMIN */
+.vip-crown-wrap{position:relative;display:inline-flex;align-items:center;flex-shrink:0;cursor:pointer;outline:none}
+.vip-crown-wrap .vip-crown{color:#fbbf24;flex-shrink:0;
   filter:drop-shadow(0 0 4px rgba(251,191,36,.8));animation:vipCrown 2s ease-in-out infinite}
+.vip-name.rainbow .vip-crown{-webkit-text-fill-color:initial}
+.vip-crown-tip{position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%) scale(.92);
+  padding:3px 8px;border-radius:8px;background:#111827;color:#fde68a;font-size:10.5px;font-weight:800;
+  letter-spacing:.08em;white-space:nowrap;border:1px solid rgba(251,191,36,.5);
+  box-shadow:0 6px 16px rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:opacity .15s,transform .15s;z-index:5}
+.vip-crown-tip::after{content:"";position:absolute;top:100%;left:50%;transform:translateX(-50%);
+  border:4px solid transparent;border-top-color:#111827}
+.vip-crown-wrap:hover .vip-crown-tip,
+.vip-crown-wrap:focus .vip-crown-tip,
+.vip-crown-wrap.show .vip-crown-tip{opacity:1;transform:translateX(-50%) scale(1)}
 @keyframes vipRainbow{from{background-position:0% 50%}to{background-position:300% 50%}}
 @keyframes vipPulse{0%,100%{opacity:1}50%{opacity:.62}}
 @keyframes vipCrown{0%,100%{transform:translateY(0) rotate(-4deg)}50%{transform:translateY(-2px) rotate(4deg)}}
@@ -87,8 +102,18 @@ form{display:none}form.active{display:block}
 .frame-opt:hover{border-color:var(--accent);transform:scale(1.05)}
 .frame-opt.sel{border-color:var(--accent-2);box-shadow:0 0 0 3px rgba(167,139,250,.25)}
 @media (prefers-reduced-motion:reduce){
-  .vip-name,.vip-name .vip-crown{animation:none}
+  .vip-name,.vip-crown-wrap .vip-crown{animation:none}
 }
+/* Диалог оформления ника (админ) */
+.ns-preview{display:flex;align-items:center;justify-content:center;padding:14px;margin-bottom:10px;
+  border-radius:12px;background:rgba(255,255,255,.04);border:1px solid var(--border);min-height:48px;font-size:16px}
+.ns-label{font-size:11px;color:var(--muted);margin-bottom:6px}
+.ns-colors{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.ns-swatch{width:26px;height:26px;border-radius:50%;border:2px solid transparent;box-shadow:inset 0 0 0 1px rgba(255,255,255,.18);cursor:pointer}
+.ns-swatch.sel{border-color:#fff;box-shadow:0 0 0 3px rgba(255,255,255,.18)}
+.ns-swatch.ns-none{position:relative;background:repeating-linear-gradient(45deg,#3a3a44,#3a3a44 4px,#24242c 4px,#24242c 8px)}
+.ns-check{display:flex;align-items:center;gap:8px;font-size:13px;margin-bottom:4px;cursor:pointer}
+.ns-check input{width:16px;height:16px;accent-color:var(--accent)}
 .p-info{flex:1;min-width:0;display:flex;align-items:center;gap:6px}
 .p-name{font-weight:600;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .p-user{font-size:12px;color:var(--accent-2)}
@@ -206,9 +231,11 @@ form{display:none}form.active{display:block}
 .modal-close:hover{color:var(--text)}
 
 /* ---------- Панель настроек (профиль) ---------- */
+.dg-settings{align-items:center;justify-content:center}
 .dg-settings .settings-card{width:380px;max-height:calc(100dvh - 24px);max-height:calc(100vh - 24px);
   overflow:hidden;display:flex;flex-direction:column;background:var(--panel);
-  border:1px solid var(--border);border-radius:20px;position:relative}
+  border:1px solid var(--border);border-radius:20px;position:relative;
+  margin:auto;box-shadow:0 24px 60px rgba(0,0,0,.5)}
 .sc-head{padding:18px 18px 14px;border-bottom:1px solid var(--border);position:relative}
 .sc-close{top:14px;right:14px}
 .sc-user{display:flex;align-items:center;gap:12px;padding-right:34px}
