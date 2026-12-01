@@ -380,9 +380,11 @@ function closeChat(){
   $('#empty').style.display='flex';
   const app=$('#app'); if(app) app.classList.remove('mobile-chat-open');
   renderChats();
+  try{ window.dispatchEvent(new Event('darkgram:chat-changed')); }catch(e){}
 }
 function openChat(username,scrollId){
   active=username; replyTo=null; updateReplyBar();
+  try{ window.dispatchEvent(new Event('darkgram:chat-changed')); }catch(e){}
   $('#empty').style.display='none';
   $('#chatWrap').classList.add('active');
   /* На телефоне чат обязан открыться на весь экран — неважно,
@@ -1856,9 +1858,19 @@ const GP = 'group:';
     menu.style.top=top+'px';
   }
 
-  /* ПК: отпускаем кнопку мыши после выделения */
+  /* ПК: отпускаем кнопку мыши после выделения.
+     Показываем меню, только если реально протянули мышью, а не кликнули. */
+  let downX=0, downY=0, downOnBubble=false;
+  document.addEventListener('mousedown', function(e){
+    downX=e.clientX; downY=e.clientY;
+    downOnBubble=!!(e.target.closest&&e.target.closest('#messages .bubble'));
+  }, true);
+
   document.addEventListener('mouseup', function(e){
     if(menu && menu.contains(e.target))return;
+    if(!downOnBubble)return;
+    const dragged=Math.abs(e.clientX-downX)>3||Math.abs(e.clientY-downY)>3;
+    if(!dragged)return;
     setTimeout(function(){
       if(menu)return;
       const info=selMsgInfo();
@@ -1867,18 +1879,23 @@ const GP = 'group:';
     },10);
   });
 
-  /* Мобилки: после отпускания пальца выделяем и показываем меню
-     (трогаем, только если палец был внутри ленты сообщений) */
-  let touchHold=null;
+  /* Мобилки: после выделения показываем меню.
+     Активируем, только когда выделение реально изменилось (не просто клик). */
+  let touchHold=null, lastSel='';
   document.addEventListener('selectionchange', function(){
     if(menu)return;
     const info=selMsgInfo();
-    if(!info)return;
+    if(!info){ lastSel=''; return; }
+    const cur=(active||'')+'|'+(info.id||'')+'|'+info.text;
+    if(cur===lastSel)return;
+    lastSel=cur;
     touchHold&&clearTimeout(touchHold);
     touchHold=setTimeout(function(){
       if(menu)return;
       const i2=selMsgInfo();
-      if(!i2||document.activeElement&&document.activeElement.tagName==='INPUT')return;
+      if(!i2)return;
+      const ae=document.activeElement;
+      if(ae&&(ae.tagName==='INPUT'||ae.tagName==='TEXTAREA'))return;
       let x=innerWidth/2, y=innerHeight/2;
       try{ const r=window.getSelection().getRangeAt(0).getBoundingClientRect(); x=r.left+r.width/2; y=r.bottom; }catch(e){}
       openSelMenu(i2, x, y);
@@ -1886,4 +1903,8 @@ const GP = 'group:';
   });
 
   document.addEventListener('keydown', function(e){ if(e.key==='Escape'&&menu)closeSelMenu(); });
+
+  /* Смена чата или перерисовка ленты — меню закрываем, выделение сбрасываем */
+  const closeOnReset=function(){ if(menu)closeSelMenu(); lastSel=''; };
+  window.addEventListener('darkgram:chat-changed', closeOnReset);
 })();
