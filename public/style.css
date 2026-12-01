@@ -204,6 +204,12 @@ form{display:none}form.active{display:block}
   .chat-item,.user-item{padding:12px 14px}
   .avatar{width:46px;height:46px}
 
+  /* Админ-список: имя на всю ширину, кнопки отдельной строкой */
+  .user-item{flex-wrap:wrap;row-gap:2px}
+  .user-item .ci-body{flex:1 1 calc(100% - 58px)}
+  .user-item .ui-actions{flex-basis:100%;justify-content:flex-end;padding-top:2px}
+  .user-item .ui-actions button{width:34px;height:34px}
+
   /* Модалки не вылезают за экран */
   .modal-card{width:calc(100% - 32px);max-width:360px}
   .dg-card{width:calc(100% - 32px);max-width:340px}
@@ -218,6 +224,14 @@ form{display:none}form.active{display:block}
   height: 100%;
   object-fit: cover;
   border-radius: 50%;
+}
+
+
+/* Список пользователей (админ): иконки — по наведению, текст дышит */
+@media (min-width:769px){
+  .user-item .ui-actions{opacity:0;transition:opacity .15s ease}
+  .user-item:hover .ui-actions,
+  .user-item:focus-within .ui-actions{opacity:1}
 }
 
 /* ---------- Мобильные мелочи ---------- */

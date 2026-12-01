@@ -1626,7 +1626,7 @@ const GP = 'group:';
   // Тап по чату в списке — открываем чат на весь экран
   document.addEventListener('click', (e) => {
     if (!isMobile() || !app) return;
-    if (e.target.closest('.chat-item, .user-item')) app.classList.add('mobile-chat-open');
+    if (e.target.closest('.chat-item')) app.classList.add('mobile-chat-open');
   }, true);
 
   // Тап по сообщению — показать кнопки (ответить, реакции и т.д.)
