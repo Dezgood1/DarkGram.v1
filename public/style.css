@@ -281,6 +281,47 @@ button, .chat-item, .user-item, .icon-btn{ touch-action:manipulation; -webkit-ta
 }
 /* Кинестетика: при прокрутке ленты на мобиле шапка не «прыгает» */
 #messages{ overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
+
+/* ---------- Меню действий по выделенному тексту ---------- */
+.sel-backdrop{
+  position:fixed;inset:0;z-index:9000;
+  background:rgba(8,7,14,.42);
+  backdrop-filter:blur(10px) saturate(120%);
+  -webkit-backdrop-filter:blur(10px) saturate(120%);
+  animation:selFade .16s ease;
+}
+.sel-menu{
+  position:fixed;z-index:9001;
+  min-width:212px;max-width:min(320px,calc(100vw - 24px));
+  background:rgba(24,24,32,.92);
+  border:1px solid rgba(255,255,255,.1);
+  border-radius:14px;
+  box-shadow:0 18px 50px rgba(0,0,0,.6);
+  backdrop-filter:blur(24px) saturate(170%);
+  -webkit-backdrop-filter:blur(24px) saturate(170%);
+  padding:6px;
+  overflow:hidden;
+  animation:selPop .16s cubic-bezier(.2,.9,.3,1);
+}
+.sel-menu .sel-quote{
+  font-size:11.5px;color:rgba(255,255,255,.5);
+  padding:6px 10px 8px;margin-bottom:2px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  border-bottom:1px solid rgba(255,255,255,.07);
+}
+.sel-menu button{
+  display:flex;align-items:center;gap:10px;width:100%;
+  padding:10px 10px;border-radius:10px;
+  color:var(--text);font-size:14px;font-weight:600;text-align:left;
+}
+.sel-menu button:hover{background:rgba(255,255,255,.09)}
+.sel-menu button:active{transform:scale(.98)}
+.sel-menu button svg{flex-shrink:0;opacity:.85}
+.sel-menu button.sel-danger{color:#fda4af}
+.sel-menu button.sel-danger:hover{background:rgba(239,68,68,.16)}
+.sel-menu button[disabled]{opacity:.4;pointer-events:none}
+@keyframes selFade{from{opacity:0}to{opacity:1}}
+@keyframes selPop{from{opacity:0;transform:scale(.94) translateY(4px)}to{opacity:1;transform:none}}
 /* Аватарки: картинка заполняет кружок целиком */
 .avatar img,
 .ava img,

@@ -1654,6 +1654,9 @@ const GP = 'group:';
     const c=findChat(target);
     dgAlert('Переслано в «'+(c?c.name:target)+'»');
   }
+  /* Меню по выделенному тексту живёт в отдельном блоке ниже — отдаём ему эти функции */
+  window.dgPickTarget=pickTarget;
+  window.dgDoForward=doForward;
 })();
 
 /* ---------- Мобильная адаптация ---------- */
@@ -1711,4 +1714,176 @@ const GP = 'group:';
   const onChange = () => { if (!mq.matches && app) app.classList.remove('mobile-chat-open'); };
   if (mq.addEventListener) mq.addEventListener('change', onChange);
   else if (mq.addListener) mq.addListener(onChange);
+})();
+
+/* ---------- Меню действий по выделенному тексту ---------- */
+(function(){
+  let backdrop=null, menu=null, selText='';
+
+  function closeSelMenu(){
+    if(menu){ try{menu.remove();}catch(e){} menu=null; }
+    if(backdrop){ try{backdrop.remove();}catch(e){} backdrop=null; }
+    selText='';
+  }
+
+  /* Какой чат/группа сейчас открыт — чтобы понять, можно ли править */
+  function selMsgInfo(){
+    try{
+      const sel=window.getSelection();
+      if(!sel||sel.isCollapsed||!sel.rangeCount)return null;
+      const range=sel.getRangeAt(0);
+      let node=range.commonAncestorContainer;
+      if(node.nodeType===3)node=node.parentNode;
+      const bubble=node&&node.closest?node.closest('#messages .bubble'):null;
+      if(!bubble)return null;
+      const row=bubble.closest('.row');
+      const id=row&&row.dataset?row.dataset.id:null;
+      const text=String(sel.toString()||'').trim();
+      if(!text)return null;
+      return { bubble, row, id, text };
+    }catch(e){ return null; }
+  }
+
+  function findMsgById(id){
+    try{
+      const msgs=store[active]||[];
+      return msgs.find(m=>String(m._id)===String(id))||null;
+    }catch(e){ return null; }
+  }
+
+  function msgFile(m){
+    if(!m)return null;
+    if(m.img)return m.img;
+    if(m.file)return m.file;
+    return null;
+  }
+
+  function openSelMenu(info, x, y){
+    closeSelMenu();
+    selText=info.text;
+
+    backdrop=document.createElement('div');
+    backdrop.className='sel-backdrop';
+    backdrop.addEventListener('click', closeSelMenu);
+    backdrop.addEventListener('touchend', (e)=>{ e.preventDefault(); closeSelMenu(); });
+    document.body.appendChild(backdrop);
+
+    const m=findMsgById(info.id);
+    const mine=m&&m.from===me.username;
+    const isBc=active===BROADCAST;
+    const isGrp=String(active||'').startsWith(GP);
+    const whoName=(m&&m.from)?whoIs(m.from):'';
+    const quoted=(info.text.length>34?info.text.slice(0,34)+'…':info.text);
+
+    menu=document.createElement('div');
+    menu.className='sel-menu';
+
+    const q=document.createElement('div');
+    q.className='sel-quote';
+    q.textContent='«'+quoted+'»';
+    menu.appendChild(q);
+
+    function addBtn(label, paths, handler, o){
+      o=o||{};
+      const b=document.createElement('button');
+      if(o.danger)b.className='sel-danger';
+      b.innerHTML='<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+paths+'</svg><span>'+esc(label)+'</span>';
+      if(o.disabled)b.setAttribute('disabled','');
+      b.onclick=function(e){ e.preventDefault(); e.stopPropagation(); closeSelMenu(); handler(); };
+      menu.appendChild(b);
+    }
+
+    /* Переслать — работает всегда, если есть текст/картинка */
+    addBtn('Переслать'+(whoName?' (от '+whoName+')':''),
+      '<path d="M9 17l-6-6 6-6"/><path d="M3 11h11a6 6 0 0 1 6 6v3"/>',
+      function(){
+        const msg={text:selText,file:msgFile(m)};
+        if(typeof window.dgPickTarget==='function') window.dgPickTarget(msg,function(t){ window.dgDoForward(t,msg); });
+      });
+
+    /* Изменить — только свои сообщения (в канале и группах — по тем же правилам,
+       что и в обычном меню сообщения) */
+    const hasContent=!!(m&&(typeof m.text==='string'));
+    if(m&&!isBc&&hasContent){
+      let canEdit=mine;
+      if(!canEdit&&isGrp&&m.from!==me.username){
+        const gc=findChat(active);
+        const mm=gc&&gc.group?(gc.group.members||[]).find(x=>x.username===me.username)||{}:{};
+        canEdit=isRoot()||mm.role==='owner'||(mm.role==='admin'&&(mm.perms||{}).delMsg);
+      }
+      addBtn(mine?'Изменить':'Изменить','<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+        function(){
+          const cur=findMsgById(info.id);
+          dgPrompt('Изменить сообщение:',{
+            title:'Редактирование',
+            icon:'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+            value:cur?cur.text:'',
+            okText:'Сохранить',
+            validate:v=>v.trim()?'':null
+          }).then(function(t2){
+            if(t2!==null&&t2.trim())socket.emit('edit message',{id:info.id,text:t2.trim()},function(r){ if(r&&!r.ok)dgAlert(r.error); });
+          });
+        },
+        {disabled:!canEdit});
+    }
+
+    /* Скопировать — необязательно, но удобно на ПК */
+    addBtn('Копировать',
+      '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>',
+      function(){
+        try{
+          if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(selText);
+          else { const ta=document.createElement('textarea'); ta.value=selText; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); }
+        }catch(e){}
+      });
+
+    document.body.appendChild(menu);
+
+    /* Позиционируем около выделения, но не за краем экрана */
+    let left=x, top=y, r=null;
+    try{ r=window.getSelection().getRangeAt(0).getBoundingClientRect(); }catch(e){}
+    const mr=menu.getBoundingClientRect();
+    if(r&&r.width||r&&r.height){
+      left=r.left+r.width/2-mr.width/2;
+      top=r.bottom+8;
+      if(top+mr.height>innerHeight-8) top=Math.max(8, r.top-mr.height-8);
+    }else{
+      left=x-mr.width/2; top=y;
+    }
+    left=Math.max(8, Math.min(left, innerWidth-mr.width-8));
+    top=Math.max(8, Math.min(top, innerHeight-mr.height-8));
+    menu.style.left=left+'px';
+    menu.style.top=top+'px';
+  }
+
+  /* ПК: отпускаем кнопку мыши после выделения */
+  document.addEventListener('mouseup', function(e){
+    if(menu && menu.contains(e.target))return;
+    setTimeout(function(){
+      if(menu)return;
+      const info=selMsgInfo();
+      if(!info)return;
+      openSelMenu(info, e.clientX, e.clientY);
+    },10);
+  });
+
+  /* Мобилки: после отпускания пальца выделяем и показываем меню
+     (трогаем, только если палец был внутри ленты сообщений) */
+  let touchHold=null;
+  document.addEventListener('selectionchange', function(){
+    if(menu)return;
+    const info=selMsgInfo();
+    if(!info)return;
+    touchHold&&clearTimeout(touchHold);
+    touchHold=setTimeout(function(){
+      if(menu)return;
+      const i2=selMsgInfo();
+      if(!i2||document.activeElement&&document.activeElement.tagName==='INPUT')return;
+      let x=innerWidth/2, y=innerHeight/2;
+      try{ const r=window.getSelection().getRangeAt(0).getBoundingClientRect(); x=r.left+r.width/2; y=r.bottom; }catch(e){}
+      openSelMenu(i2, x, y);
+    },260);
+  });
+
+  document.addEventListener('keydown', function(e){ if(e.key==='Escape'&&menu)closeSelMenu(); });
 })();
