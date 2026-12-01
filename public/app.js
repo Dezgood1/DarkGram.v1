@@ -524,8 +524,20 @@ function renderHeader(){
   $('#chName').innerHTML=esc(c.name);
   $('#chBadges').innerHTML=badgesFor(c);
   const st=$('#chStatus');
-  if(c.broadcast){ st.textContent='Официальный канал Darkgram'; st.className='ch-status'; }
-  else { st.textContent=c.online?'в сети':(c.lastSeen?'был(а) недавно':'не в сети'); st.className='ch-status'+(c.online?' online':''); }
+  if(c.broadcast){
+    const pinned=(pinnedCache[active]||[])[0];
+    if(pinned){
+      const pwho=pinned.from===me.username?'Вы':whoIs(pinned.from);
+      const psnip=pinned.text?pinned.text:(pinned.img?'🖼 Картинка':'Файл');
+      st.textContent='Закреп: '+pwho+': '+psnip;
+      st.className='ch-status pinned-status';
+      st.style.cursor='pointer'; st.onclick=()=>jumpTo(pinned.id);
+    } else {
+      st.textContent='Официальный канал Darkgram';
+      st.className='ch-status'; st.style.cursor=''; st.onclick=null;
+    }
+  }
+  else { st.textContent=c.online?'в сети':(c.lastSeen?'был(а) недавно':'не в сети'); st.className='ch-status'+(c.online?' online':''); st.style.cursor=''; st.onclick=null; }
   $('#delBtn').style.display=c.broadcast?'none':'block';
   alignHeaders();
 }
@@ -645,7 +657,19 @@ function actionBtn(title,paths,onClick){
 }
 function jumpTo(id){
   const msgs=store[active]||[];
-  if(!msgs.some(m=>m._id===id)){ dgAlert('Оригинал сообщения больше не в истории'); return; }
+  const hit=msgs.some(m=>String(m._id)===String(id));
+  if(!hit){
+    /* Сообщения ещё нет в загруженной ленте — подтягиваем историю чата
+       и пробуем перейти снова, когда она придёт. */
+    const target=active;
+    if(!target) return;
+    if(target===BROADCAST){
+      socket.emit('open broadcast',(res)=>{ if(res&&res.ok){ store[BROADCAST]=res.messages; renderMessages(id); } });
+    } else {
+      socket.emit('open chat',target,(res)=>{ if(res&&res.ok){ store[target]=res.messages; if(active===target) renderMessages(id); } });
+    }
+    return;
+  }
   renderMessages(id);
 }
 
@@ -805,8 +829,11 @@ function renderPinnedBar(){
   const p=list[0];
   const who=p.from===me.username?'Вы':whoIs(p.from);
   const snip=p.text?p.text:(p.img?'🖼 Картинка':'Файл');
-  txt.textContent=who+': '+snip+'   ·   сообщений: '+list.length;
+  txt.textContent=who+': '+snip;
+  bar.title=(list.length>1?('Закреплённых: '+list.length+' · '):'')+'Перейти к сообщению';
   bar.onclick=()=>{ if(active) jumpTo(p.id); };
+  /* В канале закреп показывается в статусе шапки — обновляем её */
+  try{ if(findChat(active)&&findChat(active).broadcast) renderHeader(); }catch(e){}
 }
 
 /* ---------- Упоминания @username ---------- */
@@ -1433,9 +1460,26 @@ function renderHeader(){
     $('#chName').onclick=openGroupPanel;
     $('#delBtn').style.display=(c.group.owner===me.username||isRoot())?'block':'none';
   } else {
-    st.textContent=c.broadcast?'Официальный канал Darkgram':(c.online?'в сети':(c.lastSeen?'был(а) недавно':'не в сети'));
-    st.className='ch-status'+(c.online?' online':'');
-    st.style.cursor='';st.onclick=null;
+    if(c.broadcast){
+      /* Канал: без зелёной точки. В статусе — закреплённое сообщение. */
+      const pinned=(pinnedCache[active]||[])[0];
+      if(pinned){
+        const pwho=pinned.from===me.username?'Вы':whoIs(pinned.from);
+        const psnip=pinned.text?pinned.text:(pinned.img?'🖼 Картинка':'Файл');
+        st.textContent='Закреп: '+pwho+': '+psnip;
+        st.className='ch-status pinned-status';
+        st.style.cursor='pointer';
+        st.onclick=()=>jumpTo(pinned.id);
+      } else {
+        st.textContent='Официальный канал Darkgram';
+        st.className='ch-status';
+        st.style.cursor='';st.onclick=null;
+      }
+    } else {
+      st.textContent=c.online?'в сети':(c.lastSeen?'был(а) недавно':'не в сети');
+      st.className='ch-status'+(c.online?' online':'');
+      st.style.cursor='';st.onclick=null;
+    }
     $('#chName').style.cursor='';$('#chName').onclick=null;
     $('#delBtn').style.display=c.broadcast?'none':'block';
   }
