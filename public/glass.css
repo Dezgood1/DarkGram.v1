@@ -437,33 +437,12 @@ body::before{
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
-/* Есть баннер — убираем градиент и даём картинке слой, чтобы она была видна */
+/* Есть баннер — картинка ставится фоном прямо на шапку (см. paintSettingsHeader),
+   поэтому убираем градиент, чтобы картинка была видна */
 .dg-settings .sc-head.has-banner{
-  background: #121019;
-}
-.dg-settings .sc-head .sc-head-banner{
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  display: none;
-  overflow: hidden;
-  pointer-events: none;
-}
-.dg-settings .sc-head .sc-head-banner.has-banner{ display: block; }
-.dg-settings .sc-head .sc-head-banner img{
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-  opacity: 0;
-  transition: opacity .25s var(--ios-ease, ease);
-}
-.dg-settings .sc-head .sc-head-banner.loaded img{ opacity: 1; }
-.dg-settings .sc-head .sc-head-banner.has-banner::after{
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(180deg, rgba(13,11,20,.10) 0%, rgba(13,11,20,.45) 68%, rgba(13,11,20,.78) 100%);
+  background-color: #121019;
+  background-size: cover;
+  background-position: center;
 }
 .dg-settings .sc-head .sc-user{ position: relative; z-index: 2; }
 .sc-ico{ background: rgba(255,255,255,.06); }

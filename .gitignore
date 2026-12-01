@@ -11,4 +11,8 @@ dbgout.txt
 dbgerr.txt
 
 tools/
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
 

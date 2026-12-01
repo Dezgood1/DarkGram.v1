@@ -1,11 +1,11 @@
 /* ============================================================
    Darkgram — Service Worker (PWA)
-   Кэширует оболочку приложения, чтобы оно открывалось быстро
-   и работало без сети (только интерфейс, не сообщения).
+   Оболочка приложения кэшируется только как офлайн-запасной вариант.
+   Пока сеть доступна — всегда отдаём свежие стили и скрипты.
    ============================================================ */
 'use strict';
 
-const CACHE = 'darkgram-v3';
+const CACHE = 'darkgram-v5';
 const SHELL = [
   '/',
   '/index.html',
@@ -44,7 +44,8 @@ self.addEventListener('fetch', (e) => {
   // Сначала сеть, при неудаче — кэш (для оболочки)
   e.respondWith(
     fetch(req).then((res) => {
-      if (res && res.ok && (req.destination === 'document' || /\.(css|js|svg|png|json)$/.test(url.pathname))) {
+      if (res && res.ok && req.destination !== 'document' &&
+          /\.(css|js|svg|png|json)$/.test(url.pathname)) {
         const copy = res.clone();
         caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {});
       }

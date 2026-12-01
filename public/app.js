@@ -1263,26 +1263,23 @@ function paintSettingsHeader(){
   if(nameEl) nameEl.innerHTML=nameHtml(me,me.name);
   if(lg) lg.textContent='@'+me.username;
   if(box){ box.className='avatar sc-avatar'; setAvatar(box,me); }
-  /* Баннер в шапке панели настроек: тот же, что в карточке профиля */
-  const head=$('#scHead'), headBan=$('#scHeadBanner');
-  if(headBan){
-    const has=!!me.banner;
-    const want=has?me.banner:'';
-    const have=headBan.querySelector('img');
-    if(has){
-      if(!have || have.getAttribute('data-src')!==want){
-        headBan.innerHTML='';
-        const im=document.createElement('img');
-        im.setAttribute('data-src',want);
-        im.onload=()=>{ headBan.classList.add('loaded'); };
-        im.src=want; im.alt='';
-        headBan.appendChild(im);
-      }
-    } else if(have){
-      headBan.innerHTML='';
+  /* Баннер в шапке панели настроек: тот же, что в карточке профиля.
+     Ставим CSS-фоном на сам .sc-head — так его не перекроет ни градиент,
+     ни слой ::after, ни кэш картинки. */
+  const head=$('#scHead');
+  if(head){
+    const b=(me.banner||'').trim();
+    if(b){
+      head.style.backgroundImage='linear-gradient(180deg,rgba(13,11,20,.10) 0%,rgba(13,11,20,.45) 68%,rgba(13,11,20,.78) 100%),url("'+b.replace(/"/g,'%22')+'")';
+      head.style.backgroundSize='cover';
+      head.style.backgroundPosition='center';
+      head.classList.add('has-banner');
+    } else {
+      head.style.backgroundImage='';
+      head.style.backgroundSize='';
+      head.style.backgroundPosition='';
+      head.classList.remove('has-banner');
     }
-    headBan.classList.toggle('has-banner',has);
-    if(head) head.classList.toggle('has-banner',has);
   }
   const on=$('#scOnline');
   if(on) on.style.display='';
