@@ -1263,6 +1263,18 @@ function paintSettingsHeader(){
   if(nameEl) nameEl.innerHTML=nameHtml(me,me.name);
   if(lg) lg.textContent='@'+me.username;
   if(box){ box.className='avatar sc-avatar'; setAvatar(box,me); }
+  /* Баннер в шапке панели настроек: тот же, что в карточке профиля */
+  const head=$('#scHead'), headBan=$('#scHeadBanner');
+  if(headBan){
+    headBan.innerHTML='';
+    const has=!!me.banner;
+    if(has){
+      const im=document.createElement('img'); im.src=me.banner; im.alt='';
+      headBan.appendChild(im);
+    }
+    headBan.classList.toggle('has-banner',has);
+    if(head) head.classList.toggle('has-banner',has);
+  }
   const on=$('#scOnline');
   if(on) on.style.display='';
 }
